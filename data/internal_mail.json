@@ -1,0 +1,144 @@
+[
+  {
+    "id": "mail-sys-1797776567836-pdn1",
+    "threadId": "thread-sys-1797776567836-men9",
+    "subject": "পাসওয়ার্ড রিসেট অনুরোধ: @trainer45",
+    "body": "প্রশিক্ষক/স্টাফ অ্যাকাউন্ট @trainer45 (মিনহাজুর রহমান ইরফান) পাসওয়ার্ড রিসেটের অনুরোধ পাঠিয়েছেন।\nঅনুগ্রহ করে অ্যাডমিন প্যানেলের \"ব্যাকআপ, ইমপোর্ট ও RBAC\" অংশ থেকে অ্যাকাউন্টটি যাচাই করে নতুন পাসওয়ার্ড নির্ধারণ করে দিন।",
+    "label": "জরুরি",
+    "sender": {
+      "id": "admin:super_admin",
+      "kind": "admin",
+      "displayName": "প্রধান অ্যাডমিন (সিস্টেম নোটিশ)",
+      "internalAddress": "admin@ramuttc.internal",
+      "roleLabelBn": "প্রধান অ্যাডমিন"
+    },
+    "recipients": [
+      {
+        "id": "admin:super_admin",
+        "kind": "admin",
+        "displayName": "প্রধান অ্যাডমিন (অফিস)",
+        "internalAddress": "admin@ramuttc.internal",
+        "roleLabelBn": "প্রধান অ্যাডমিন"
+      }
+    ],
+    "isDraft": false,
+    "createdAt": "2026-12-20T14:22:47.835Z",
+    "updatedAt": "2026-12-20T14:22:47.835Z",
+    "senderState": {
+      "read": true,
+      "starred": false,
+      "archived": false,
+      "trashed": false,
+      "deletedPermanently": false
+    },
+    "recipientStates": {
+      "admin:super_admin": {
+        "read": false,
+        "starred": false,
+        "archived": false,
+        "trashed": false,
+        "deletedPermanently": false
+      }
+    }
+  },
+  {
+    "id": "mail-1797707829943-6kgq",
+    "threadId": "thread-1797707829943-ousw0",
+    "subject": "Find your next great watch with MovieLinkBD, a movie and TV show guide for discovering titles, comparing details, and planning what to watc",
+    "body": "https://play.google.com/store/apps/details?id=com.movielinkbd.movieseriesarchivehub&hl=en",
+    "label": "পরীক্ষা ও ফলাফল",
+    "sender": {
+      "id": "admin:super_admin",
+      "kind": "admin",
+      "displayName": "প্রধান অ্যাডমিন",
+      "internalAddress": "admin@ramuttc.internal",
+      "roleLabelBn": "প্রধান অ্যাডমিন"
+    },
+    "recipients": [
+      {
+        "id": "staff:usr-1797707797050",
+        "kind": "trainer",
+        "displayName": "প্রকৌশলী মোঃ কামরুজ্জামান",
+        "internalAddress": "trainer45@trainer.ramuttc.internal",
+        "roleLabelBn": "অধ্যক্ষ (প্রশিক্ষক)"
+      }
+    ],
+    "broadcastLabel": "সকল সক্রিয় প্রশিক্ষক",
+    "isDraft": false,
+    "createdAt": "2026-12-19T19:17:09.943Z",
+    "updatedAt": "2026-12-19T19:17:09.943Z",
+    "senderState": {
+      "read": true,
+      "starred": false,
+      "archived": false,
+      "trashed": false,
+      "deletedPermanently": false
+    },
+    "recipientStates": {
+      "staff:usr-1797707797050": {
+        "read": false,
+        "starred": false,
+        "archived": false,
+        "trashed": false,
+        "deletedPermanently": false
+      }
+    }
+  },
+  {
+    "id": "mail-seed-welcome-1",
+    "threadId": "thread-seed-welcome-1",
+    "subject": "টিটিসি রামু অভ্যন্তরীণ মেইল সিস্টেমে স্বাগতম",
+    "body": "আসসালামু আলাইকুম,\n\nপোর্টালের নিজস্ব অভ্যন্তরীণ ই-মেইল ও মেসেজিং সিস্টেম চালু করা হয়েছে। কোনো পেইড থার্ড-পার্টি সেবা ছাড়াই অ্যাডমিন, স্টাফ, প্রশিক্ষক এবং শিক্ষার্থীরা এখান থেকে সরাসরি পরস্পরের সাথে নিরাপদ বার্তা ও ফাইল আদান-প্রদান করতে পারবেন।\n\n• ইনবক্স, প্রেরিত, খসড়া, তারকাচিহ্নিত, আর্কাইভ ও ট্র্যাশ ফোল্ডার সুবিধা রয়েছে।\n• অ্যাডমিন ও প্রশিক্ষকরা অনুমোদিত কোর্স/ব্যাচের শিক্ষার্থীদের একসাথে নোটিশ পাঠাতে পারবেন।\n• প্রতিটি বার্তার পঠন/মুছে ফেলার অবস্থা ব্যবহারকারীভেদে সম্পূর্ণ আলাদাভাবে সংরক্ষিত থাকে।\n\nশুভেচ্ছান্তে,\nপ্রশাসন বিভাগ, কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু।",
+    "label": "অফিশিয়াল নোটিশ",
+    "sender": {
+      "id": "admin:super_admin",
+      "kind": "admin",
+      "displayName": "প্রধান অ্যাডমিন (অফিস)",
+      "internalAddress": "admin@ramuttc.internal",
+      "roleLabelBn": "প্রধান অ্যাডমিন"
+    },
+    "recipients": [
+      {
+        "id": "staff:usr-1797707797050",
+        "kind": "trainer",
+        "displayName": "প্রকৌশলী মোঃ কামরুজ্জামান",
+        "internalAddress": "trainer45@trainer.ramuttc.internal",
+        "roleLabelBn": "প্রশিক্ষক"
+      },
+      {
+        "id": "staff:usr-1797775573032",
+        "kind": "trainer",
+        "displayName": "মিনহাজুর রহমান ইরফান",
+        "internalAddress": "trainer45@trainer.ramuttc.internal",
+        "roleLabelBn": "প্রশিক্ষক"
+      }
+    ],
+    "broadcastLabel": "পোর্টাল স্বাগত বার্তা",
+    "isDraft": false,
+    "createdAt": "2026-12-19T19:16:07.134Z",
+    "updatedAt": "2026-12-19T19:16:07.134Z",
+    "senderState": {
+      "read": true,
+      "starred": false,
+      "archived": false,
+      "trashed": false,
+      "deletedPermanently": false
+    },
+    "recipientStates": {
+      "staff:usr-1797707797050": {
+        "read": false,
+        "starred": false,
+        "archived": false,
+        "trashed": false,
+        "deletedPermanently": false
+      },
+      "staff:usr-1797775573032": {
+        "read": false,
+        "starred": false,
+        "archived": false,
+        "trashed": false,
+        "deletedPermanently": false
+      }
+    }
+  }
+]

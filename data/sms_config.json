@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "senderId": "RAMU-TTC",
+  "autoOnApply": true,
+  "autoOnAdmissionSelected": true,
+  "autoOnMeritPublished": true,
+  "autoOnPaymentConfirmed": true,
+  "applyTemplate": "অভিনন্দন {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।",
+  "selectedTemplate": "সুখবর {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।",
+  "meritTemplate": "অভিনন্দন {name}! {course} ভর্তি পরীক্ষার মেধাতালিকায় আপনি নির্বাচিত (মেধাক্রম #{meritRank}) হয়েছেন। রোল: {ref}। দ্রুত ভর্তি প্রক্রিয়া সম্পন্ন করুন।",
+  "paymentTemplate": "রামু টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।"
+}

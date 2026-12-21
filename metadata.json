@@ -1,0 +1,8 @@
+{
+  "name": "Remix ৫৫ভর্তি পোর্টাল | কারিগরি প্রশিক্ষণ কেন্দ্র, রামু",
+  "description": "কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু, কক্সবাজার - অনলাইন ভর্তি ও প্রশিক্ষণার্থী পোর্টাল।",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

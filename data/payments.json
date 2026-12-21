@@ -1,0 +1,36 @@
+[
+  {
+    "id": "pay-1",
+    "trxId": "BK261210A41",
+    "applicantRef": "DBP-101",
+    "applicantNameBn": "মোহাম্মদ তারেকুল ইসলাম",
+    "courseId": "driving-auto",
+    "courseName": "ড্রাইভিং উইথ অটোমেকানিক্স",
+    "mobile": "01812345678",
+    "amount": 500,
+    "method": "bKash",
+    "payerMobile": "01812345678",
+    "purpose": "ভর্তি ও নিবন্ধন ফি",
+    "status": "পরিশোধিত",
+    "smsSent": true,
+    "paidAt": "10-Dec-2026 11:05 AM",
+    "verifiedBy": "Automated Gateway (Simulation)"
+  },
+  {
+    "id": "pay-2",
+    "trxId": "NG261212B82",
+    "applicantRef": "ELW-103",
+    "applicantNameBn": "রিয়াজ উদ্দিন",
+    "courseId": "electrical-wiring",
+    "courseName": "ইলেকট্রিক্যাল হাউস ওয়্যারিং ও সোলার",
+    "mobile": "01855667788",
+    "amount": 300,
+    "method": "Nagad",
+    "payerMobile": "01855667788",
+    "purpose": "ভর্তি ও নিবন্ধন ফি",
+    "status": "পরিশোধিত",
+    "smsSent": true,
+    "paidAt": "12-Dec-2026 11:40 AM",
+    "verifiedBy": "Automated Gateway (Simulation)"
+  }
+]

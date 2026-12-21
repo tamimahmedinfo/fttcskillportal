@@ -1,0 +1,30 @@
+[
+  {
+    "id": "rt-1",
+    "courseId": "driving-auto",
+    "courseName": "ড্রাইভিং উইথ অটোমেকানিক্স",
+    "batchTitle": "ব্যাচ-০১ (সকাল)",
+    "shift": "সকাল",
+    "dayOfWeek": "রবিবার",
+    "startTime": "09:00",
+    "endTime": "11:00",
+    "subject": "ইঞ্জিন মেকানিক্স ও নিরাপত্তা বিধি",
+    "room": "ওয়ার্কশপ-১",
+    "instructorName": "প্রশিক্ষক (অটোমোবাইল)",
+    "createdAt": "2026-12-20T14:19:48.822Z"
+  },
+  {
+    "id": "rt-2",
+    "courseId": "driving-auto",
+    "courseName": "ড্রাইভিং উইথ অটোমেকানিক্স",
+    "batchTitle": "ব্যাচ-০১ (সকাল)",
+    "shift": "সকাল",
+    "dayOfWeek": "মঙ্গলবার",
+    "startTime": "09:00",
+    "endTime": "12:00",
+    "subject": "ব্যবহারিক ড্রাইভিং প্রশিক্ষণ",
+    "room": "ড্রাইভিং ট্র্যাক",
+    "instructorName": "প্রশিক্ষক (ড্রাইভিং)",
+    "createdAt": "2026-12-20T14:19:48.822Z"
+  }
+]

@@ -1,0 +1,565 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized cloud administrator UID registry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "accountant", "trainer", "operator"] },
+        "addedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated Firebase user account metadata (no self-assigned RBAC roles)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "linkedMobile": { "type": "string", "maxLength": 20 },
+        "linkedRef": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "PortalSetting": {
+      "title": "PortalSetting",
+      "description": "Institute configuration documents (site branding, sms_config, role_permissions, mfs_config)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "isPublic": { "type": "boolean" },
+        "payload": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "isPublic", "payload", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Training course/trade catalog item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codePrefix": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "titleBn": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "session": { "type": "string", "maxLength": 100 },
+        "duration": { "type": "string", "maxLength": 80 },
+        "seats": { "type": "number" },
+        "minAge": { "type": "number" },
+        "maxAge": { "type": "number" },
+        "shifts": { "type": "array" },
+        "active": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "examDate": { "type": "string", "maxLength": 100 },
+        "examVenue": { "type": "string", "maxLength": 240 },
+        "admissionFee": { "type": "number" },
+        "category": { "type": "string", "maxLength": 120 },
+        "eligibility": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "codePrefix", "titleBn", "seats", "active", "updatedAt"]
+    },
+    "AdmissionBatch": {
+      "title": "AdmissionBatch",
+      "description": "Scheduled admission batch for a course",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "batchCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "level": { "type": "string", "maxLength": 100 },
+        "cycleNo": { "type": "string", "maxLength": 60 },
+        "seats": { "type": "number" },
+        "applicationFee": { "type": "number" },
+        "applicationStart": { "type": "string", "maxLength": 40 },
+        "applicationDeadline": { "type": "string", "maxLength": 40 },
+        "examDate": { "type": "string", "maxLength": 40 },
+        "examTime": { "type": "string", "maxLength": 40 },
+        "examVenue": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["ভর্তি খোলা", "চলমান", "ভর্তি বন্ধ", "সমাপ্ত"] },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "batchCode", "title", "courseId", "seats", "status", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Public notice board item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "important": { "type": "boolean" },
+        "emergency": { "type": "boolean" },
+        "targetType": { "type": "string", "enum": ["all", "course", "batch", "student"] },
+        "targetValue": { "type": "string", "maxLength": 120 },
+        "attachmentName": { "type": "string", "maxLength": 180 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "text", "updatedAt"]
+    },
+    "PortalEvent": {
+      "title": "PortalEvent",
+      "description": "Academic calendar event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "eventDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "eventTime": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "enum": ["পরীক্ষা", "ভর্তি", "ছুটি", "কর্মশালা", "জরুরি", "সাধারণ"] },
+        "location": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "eventDate", "category", "updatedAt"]
+    },
+    "JobPosting": {
+      "title": "JobPosting",
+      "description": "Public job board posting",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "company": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "location": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 120 },
+        "jobType": { "type": "string", "maxLength": 80 },
+        "salary": { "type": "string", "maxLength": 120 },
+        "vacancies": { "type": "number" },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "requiredCourse": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 3000 },
+        "active": { "type": "boolean" },
+        "circularId": { "type": "string", "maxLength": 80 },
+        "memoNo": { "type": "string", "maxLength": 120 },
+        "qualification": { "type": "string", "maxLength": 500 },
+        "applicationMode": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "company", "vacancies", "active", "updatedAt"]
+    },
+    "JobCircular": {
+      "title": "JobCircular",
+      "description": "Official job recruitment circular",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memoNo": { "type": "string", "maxLength": 140 },
+        "publishDateBn": { "type": "string", "maxLength": 80 },
+        "deadline": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "issuingAuthority": { "type": "string", "maxLength": 240 },
+        "issuingOffice": { "type": "string", "maxLength": 240 },
+        "officeAddress": { "type": "string", "maxLength": 300 },
+        "introText": { "type": "string", "maxLength": 2500 },
+        "signatoryName": { "type": "string", "maxLength": 160 },
+        "signatoryDesignation": { "type": "string", "maxLength": 200 },
+        "positions": { "type": "array" },
+        "terms": { "type": "array" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "active", "updatedAt"]
+    },
+    "PublicFaculty": {
+      "title": "PublicFaculty",
+      "description": "Publicly visible faculty profile summary (no private contact unless explicitly opted in)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "maxLength": 60 },
+        "nameBn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "designation": { "type": "string", "maxLength": 160 },
+        "department": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "qualification": { "type": "string", "maxLength": 300 },
+        "specialization": { "type": "string", "maxLength": 300 },
+        "officeRoom": { "type": "string", "maxLength": 100 },
+        "officeHours": { "type": "string", "maxLength": 120 },
+        "bio": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["কর্মরত", "ছুটিতে", "অবসরপ্রাপ্ত"] },
+        "showOnPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "nameBn", "designation", "status", "showOnPublic", "updatedAt"]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Admission application record (PII protected: owner or admin only; no base64 file blobs)",
+      "type": "object",
+      "properties": {
+        "ref": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 60 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "batchId": { "type": "string", "maxLength": 80 },
+        "batch": { "type": "string", "maxLength": 160 },
+        "nameBn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "fnameBn": { "type": "string", "maxLength": 160 },
+        "mnameBn": { "type": "string", "maxLength": 160 },
+        "dob": { "type": "string", "maxLength": 30 },
+        "nid": { "type": "string", "maxLength": 40 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "gMobile": { "type": "string", "maxLength": 25 },
+        "email": { "type": "string", "maxLength": 160 },
+        "district": { "type": "string", "maxLength": 80 },
+        "upazila": { "type": "string", "maxLength": 80 },
+        "edu": { "type": "string", "maxLength": 120 },
+        "inst": { "type": "string", "maxLength": 200 },
+        "shift": { "type": "string", "maxLength": 80 },
+        "appStatus": { "type": "string", "maxLength": 60 },
+        "traineeStatus": { "type": "string", "maxLength": 60 },
+        "paymentStatus": { "type": "string", "maxLength": 60 },
+        "paymentAmount": { "type": "number" },
+        "paymentTrxId": { "type": "string", "maxLength": 80 },
+        "placedCompany": { "type": "string", "maxLength": 200 },
+        "jobReady": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ref", "nameBn", "appStatus", "updatedAt"]
+    },
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Cloud-synced student profile (PII strictly owner or admin)",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "nameBn": { "type": "string", "maxLength": 160 },
+        "nameEn": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "nid": { "type": "string", "maxLength": 40 },
+        "dob": { "type": "string", "maxLength": 30 },
+        "fatherNameBn": { "type": "string", "maxLength": 160 },
+        "motherNameBn": { "type": "string", "maxLength": 160 },
+        "district": { "type": "string", "maxLength": 80 },
+        "upazila": { "type": "string", "maxLength": 80 },
+        "education": { "type": "string", "maxLength": 120 },
+        "institution": { "type": "string", "maxLength": 200 },
+        "skillsSummary": { "type": "string", "maxLength": 1000 },
+        "preferredWorkArea": { "type": "string", "maxLength": 200 },
+        "linkedRoll": { "type": "string", "maxLength": 40 },
+        "jobReady": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "nameBn", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Fee payment record (read by owner/admin; write strictly admin)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "trxId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "applicantRef": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "applicantNameBn": { "type": "string", "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "maxLength": 40 },
+        "purpose": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "enum": ["পরিশোধিত", "অপেক্ষমাণ", "মওকুফ (সরকারি)"] },
+        "reconciliationStatus": { "type": "string", "maxLength": 40 },
+        "paidAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "trxId", "applicantRef", "amount", "method", "status", "updatedAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Private full certificate record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "certNo": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "traineeRef": { "type": "string", "maxLength": 40 },
+        "traineeNameBn": { "type": "string", "maxLength": 160 },
+        "traineeNameEn": { "type": "string", "maxLength": 160 },
+        "fatherNameBn": { "type": "string", "maxLength": 160 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "batchTitle": { "type": "string", "maxLength": 160 },
+        "level": { "type": "string", "maxLength": 100 },
+        "issueDate": { "type": "string", "maxLength": 40 },
+        "grade": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["সক্রিয়", "স্থগিত", "বাতিল"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "certNo", "traineeNameBn", "courseName", "status", "updatedAt"]
+    },
+    "PublicCertificate": {
+      "title": "PublicCertificate",
+      "description": "PII-free certificate verification record (lookup by exact certNo)",
+      "type": "object",
+      "properties": {
+        "certNo": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "traineeRef": { "type": "string", "maxLength": 40 },
+        "traineeNameBn": { "type": "string", "maxLength": 160 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "batchTitle": { "type": "string", "maxLength": 160 },
+        "level": { "type": "string", "maxLength": 100 },
+        "issueDate": { "type": "string", "maxLength": 40 },
+        "grade": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["সক্রিয়", "স্থগিত", "বাতিল"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["certNo", "traineeNameBn", "courseName", "status", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Support helpdesk ticket",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ticketNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "refNo": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "priority": { "type": "string", "enum": ["সাধারণ", "উচ্চ", "জরুরি"] },
+        "status": { "type": "string", "enum": ["খোলা", "প্রক্রিয়াধীন", "সমাধানকৃত", "বন্ধ"] },
+        "adminReply": { "type": "string", "maxLength": 2500 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ticketNo", "applicantName", "subject", "message", "status", "updatedAt"]
+    },
+    "PublishedResult": {
+      "title": "PublishedResult",
+      "description": "Published course or admission exam result summary",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resultKind": { "type": "string", "enum": ["admission", "course"] },
+        "applicantRef": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "nameBn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "batchTitle": { "type": "string", "maxLength": 160 },
+        "shift": { "type": "string", "maxLength": 80 },
+        "totalScore": { "type": "number" },
+        "gradeOrStatus": { "type": "string", "maxLength": 80 },
+        "meritRank": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "resultKind", "applicantRef", "nameBn", "totalScore", "published", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Submitted job portal application (PII protected)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "jobId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "jobTitle": { "type": "string", "maxLength": 240 },
+        "company": { "type": "string", "maxLength": 200 },
+        "applicantName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "email": { "type": "string", "maxLength": 160 },
+        "trade": { "type": "string", "maxLength": 160 },
+        "experience": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["আবেদন গৃহীত", "শর্টলিস্টেড", "সাক্ষাৎকার", "নিয়োগপ্রাপ্ত", "বাতিল"] },
+        "appliedAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "jobId", "applicantName", "status", "updatedAt"]
+    },
+    "ClassRoutine": {
+      "title": "ClassRoutine",
+      "description": "Public class routine entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "batchTitle": { "type": "string", "maxLength": 160 },
+        "shift": { "type": "string", "maxLength": 80 },
+        "dayOfWeek": { "type": "string", "maxLength": 40 },
+        "startTime": { "type": "string", "maxLength": 30 },
+        "endTime": { "type": "string", "maxLength": 30 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "room": { "type": "string", "maxLength": 120 },
+        "instructorName": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "subject", "dayOfWeek", "updatedAt"]
+    },
+    "ExamSchedule": {
+      "title": "ExamSchedule",
+      "description": "Published exam schedule item",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "courseId": { "type": "string", "maxLength": 80 },
+        "courseName": { "type": "string", "maxLength": 200 },
+        "batchTitle": { "type": "string", "maxLength": 160 },
+        "examType": { "type": "string", "maxLength": 60 },
+        "examDate": { "type": "string", "maxLength": 40 },
+        "startTime": { "type": "string", "maxLength": 30 },
+        "endTime": { "type": "string", "maxLength": 30 },
+        "room": { "type": "string", "maxLength": 120 },
+        "totalMarks": { "type": "number" },
+        "passMarks": { "type": "number" },
+        "published": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "examDate", "published", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Append-only admin audit log entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actor": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 40 },
+        "module": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "detail": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actor", "module", "action", "createdAt"]
+    },
+    "FeedbackItem": {
+      "title": "FeedbackItem",
+      "description": "Student feedback or complaint submission",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentNameBn": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mobile": { "type": "string", "maxLength": 25 },
+        "category": { "type": "string", "enum": ["মতামত / ফিডব্যাক", "অভিযোগ"] },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["নতুন", "পর্যালোচনাধীন", "সমাধানকৃত"] },
+        "adminReply": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "studentNameBn", "category", "subject", "message", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Authorized cloud administrator UID registry"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user account metadata isolated per UID"
+    },
+    "/portalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PortalSetting" },
+      "description": "Portal configuration documents (site public, sms/rbac/mfs admin-only)"
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Public training courses catalog"
+    },
+    "/batches/{batchId}": {
+      "schema": { "$ref": "#/entities/AdmissionBatch" },
+      "description": "Public admission batches"
+    },
+    "/notices/{noticeId}": {
+      "schema": { "$ref": "#/entities/Notice" },
+      "description": "Public notices and announcements"
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/PortalEvent" },
+      "description": "Public academic calendar events"
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobPosting" },
+      "description": "Public job board postings"
+    },
+    "/jobCirculars/{circularId}": {
+      "schema": { "$ref": "#/entities/JobCircular" },
+      "description": "Official job recruitment circulars"
+    },
+    "/faculty/{facultyId}": {
+      "schema": { "$ref": "#/entities/PublicFaculty" },
+      "description": "Public faculty directory summaries"
+    },
+    "/applications/{appId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "PII-protected admission applications"
+    },
+    "/studentProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "PII-protected student master profiles"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Fee payment records (owner/admin read, admin write)"
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Private full certificate records"
+    },
+    "/publicCertificates/{certNo}": {
+      "schema": { "$ref": "#/entities/PublicCertificate" },
+      "description": "PII-free certificate verification lookup records"
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Helpdesk support tickets"
+    },
+    "/results/{resultId}": {
+      "schema": { "$ref": "#/entities/PublishedResult" },
+      "description": "Published course and admission exam results"
+    },
+    "/jobApplications/{jobAppId}": {
+      "schema": { "$ref": "#/entities/JobApplication" },
+      "description": "PII-protected job applications"
+    },
+    "/routines/{routineId}": {
+      "schema": { "$ref": "#/entities/ClassRoutine" },
+      "description": "Public class routines"
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/ExamSchedule" },
+      "description": "Published exam schedules"
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only admin audit logs"
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackItem" },
+      "description": "Student feedback and complaints"
+    }
+  }
+}

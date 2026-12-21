@@ -1,0 +1,18 @@
+[
+  {
+    "id": "ex-1",
+    "title": "মধ্যবর্তী মূল্যায়ন পরীক্ষা",
+    "courseId": "driving-auto",
+    "courseName": "ড্রাইভিং উইথ অটোমেকানিক্স",
+    "batchTitle": "সকল ব্যাচ",
+    "examType": "লিখিত",
+    "examDate": "2026-12-20",
+    "startTime": "10:00",
+    "endTime": "11:30",
+    "room": "হলরুম-১০১",
+    "totalMarks": 50,
+    "passMarks": 25,
+    "published": true,
+    "createdAt": "2026-12-20T14:19:48.838Z"
+  }
+]

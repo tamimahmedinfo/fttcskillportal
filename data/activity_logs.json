@@ -1,0 +1,110 @@
+[
+  {
+    "id": "log-1797776805056-cdk6",
+    "actor": "trainer45",
+    "role": "trainer",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "মিনহাজুর রহমান ইরফান (trainer) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-20T14:26:45.056Z"
+  },
+  {
+    "id": "log-1797776775171-qis9",
+    "actor": "trainer45",
+    "role": "trainer",
+    "module": "প্রশিক্ষক পোর্টাল",
+    "action": "প্রশিক্ষক লগইন",
+    "detail": "মিনহাজুর রহমান ইরফান (@trainer45) প্রশিক্ষক পোর্টালে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-20T14:26:15.171Z"
+  },
+  {
+    "id": "log-1797776764327-9m7s",
+    "actor": "trainer45",
+    "role": "trainer",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "মিনহাজুর রহমান ইরফান (trainer) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-20T14:26:04.327Z"
+  },
+  {
+    "id": "log-1797776578123-8v8f",
+    "actor": "admin",
+    "role": "super_admin",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "প্রধান অ্যাডমিন (super_admin) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-20T14:22:58.123Z"
+  },
+  {
+    "id": "log-1797776567836-6hfq",
+    "actor": "trainer45",
+    "role": "trainer",
+    "module": "নিরাপত্তা",
+    "action": "পাসওয়ার্ড রিসেট অনুরোধ",
+    "detail": "@trainer45 (trainer) থেকে পাসওয়ার্ড রিসেটের অনুরোধ এসেছে।",
+    "createdAt": "2026-12-20T14:22:47.836Z"
+  },
+  {
+    "id": "log-1797776547924-m2dx",
+    "actor": "trainer45",
+    "role": "trainer",
+    "module": "প্রশিক্ষক পোর্টাল",
+    "action": "প্রশিক্ষক লগইন",
+    "detail": "মিনহাজুর রহমান ইরফান (@trainer45) প্রশিক্ষক পোর্টালে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-20T14:22:27.924Z"
+  },
+  {
+    "id": "log-1797701466888-touq",
+    "actor": "admin",
+    "role": "super_admin",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "প্রধান অ্যাডমিন (super_admin) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-19T17:31:06.888Z"
+  },
+  {
+    "id": "log-1797701176439-j486",
+    "actor": "admin",
+    "role": "super_admin",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "প্রধান অ্যাডমিন (super_admin) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-19T17:26:16.439Z"
+  },
+  {
+    "id": "log-1797700975366-1jqz",
+    "actor": "masum123",
+    "role": "accountant",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "Masum (accountant) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-19T17:22:55.366Z"
+  },
+  {
+    "id": "log-1797700954056-vvxq",
+    "actor": "admin",
+    "role": "super_admin",
+    "module": "নিরাপত্তা",
+    "action": "প্যানেল লগইন",
+    "detail": "প্রধান অ্যাডমিন (super_admin) সফলভাবে প্রবেশ করেছেন।",
+    "createdAt": "2026-12-19T17:22:34.056Z"
+  },
+  {
+    "id": "log-1797700916556-s75h",
+    "actor": "admin",
+    "role": "super_admin",
+    "module": "অ্যাক্সেস কন্ট্রোল",
+    "action": "নতুন স্টাফ অ্যাকাউন্ট তৈরি",
+    "detail": "masum123 (accountant)",
+    "createdAt": "2026-12-19T17:21:56.556Z"
+  },
+  {
+    "id": "log-1797700897476-1lmt",
+    "actor": "Admin",
+    "role": "super_admin",
+    "module": "নিরাপত্তা",
+    "action": "২FA সেটিংস আপডেট",
+    "detail": "২FA সক্রিয় করা হয়েছে",
+    "createdAt": "2026-12-19T17:21:37.476Z"
+  }
+]

@@ -1,0 +1,827 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net (FIRST rule block)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -----------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'tamimahmed139mm@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function optStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function reqStr(data, field, minLen, maxLen) {
+      return (field in data) && data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
+    }
+
+    function optBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function optNum(data, field, minVal, maxVal) {
+      return !(field in data) || ((data[field] is int || data[field] is float) && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function optStrList(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    function optMapList(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is map)
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // Validation Blueprints (No existing() or diff() inside these helpers)
+    // -----------------------------------------------------------------------
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'addedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.role in ['super_admin', 'accountant', 'trainer', 'operator'] &&
+        optStr(data, 'email', 160) &&
+        optStr(data, 'displayName', 120) &&
+        optStr(data, 'addedBy', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoUrl', 'linkedMobile', 'linkedRef', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        reqStr(data, 'displayName', 1, 120) &&
+        optStr(data, 'email', 160) &&
+        optStr(data, 'photoUrl', 500) &&
+        optStr(data, 'linkedMobile', 20) &&
+        optStr(data, 'linkedRef', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPortalSetting(data) {
+      return data.keys().hasAll(['id', 'isPublic', 'payload', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'isPublic', 'payload', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.isPublic is bool &&
+        data.payload is map &&
+        data.payload.keys().size() <= 80 &&
+        optStr(data, 'updatedBy', 128) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll(['id', 'codePrefix', 'titleBn', 'seats', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'codePrefix', 'titleBn', 'titleEn', 'session', 'duration',
+          'seats', 'minAge', 'maxAge', 'shifts', 'active', 'imageUrl',
+          'description', 'examDate', 'examVenue', 'admissionFee', 'category',
+          'eligibility', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'codePrefix', 1, 20) &&
+        reqStr(data, 'titleBn', 1, 200) &&
+        optStr(data, 'titleEn', 200) &&
+        optStr(data, 'session', 100) &&
+        optStr(data, 'duration', 80) &&
+        (data.seats is int || data.seats is float) && data.seats >= 0 && data.seats <= 5000 &&
+        optNum(data, 'minAge', 10, 80) &&
+        optNum(data, 'maxAge', 10, 100) &&
+        optStrList(data, 'shifts', 10) &&
+        data.active is bool &&
+        optStr(data, 'imageUrl', 500) &&
+        optStr(data, 'description', 1500) &&
+        optStr(data, 'examDate', 100) &&
+        optStr(data, 'examVenue', 240) &&
+        optNum(data, 'admissionFee', 0, 100000) &&
+        optStr(data, 'category', 120) &&
+        optStr(data, 'eligibility', 500) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBatch(data) {
+      return data.keys().hasAll(['id', 'batchCode', 'title', 'courseId', 'seats', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'batchCode', 'title', 'courseId', 'courseName', 'level', 'cycleNo',
+          'seats', 'applicationFee', 'applicationStart', 'applicationDeadline',
+          'examDate', 'examTime', 'examVenue', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'batchCode', 1, 40) &&
+        reqStr(data, 'title', 1, 160) &&
+        isValidId(data.courseId) &&
+        optStr(data, 'courseName', 200) &&
+        optStr(data, 'level', 100) &&
+        optStr(data, 'cycleNo', 60) &&
+        (data.seats is int || data.seats is float) && data.seats >= 0 && data.seats <= 5000 &&
+        optNum(data, 'applicationFee', 0, 100000) &&
+        optStr(data, 'applicationStart', 40) &&
+        optStr(data, 'applicationDeadline', 40) &&
+        optStr(data, 'examDate', 40) &&
+        optStr(data, 'examTime', 40) &&
+        optStr(data, 'examVenue', 240) &&
+        data.status in ['ভর্তি খোলা', 'চলমান', 'ভর্তি বন্ধ', 'সমাপ্ত'] &&
+        optStr(data, 'createdAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['id', 'text', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'text', 'createdAt', 'important', 'emergency',
+          'targetType', 'targetValue', 'attachmentName', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'text', 1, 2000) &&
+        optStr(data, 'createdAt', 60) &&
+        optBool(data, 'important') &&
+        optBool(data, 'emergency') &&
+        (!('targetType' in data) || data.targetType in ['all', 'course', 'batch', 'student']) &&
+        optStr(data, 'targetValue', 120) &&
+        optStr(data, 'attachmentName', 180) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['id', 'title', 'eventDate', 'category', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'eventDate', 'eventTime', 'category',
+          'location', 'description', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'title', 1, 200) &&
+        reqStr(data, 'eventDate', 1, 40) &&
+        optStr(data, 'eventTime', 60) &&
+        data.category in ['পরীক্ষা', 'ভর্তি', 'ছুটি', 'কর্মশালা', 'জরুরি', 'সাধারণ'] &&
+        optStr(data, 'location', 240) &&
+        optStr(data, 'description', 1500) &&
+        optStr(data, 'createdAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll(['id', 'title', 'company', 'vacancies', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'company', 'location', 'category', 'jobType',
+          'salary', 'vacancies', 'deadline', 'requiredCourse', 'description',
+          'active', 'circularId', 'memoNo', 'qualification', 'applicationMode',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'title', 1, 240) &&
+        reqStr(data, 'company', 1, 200) &&
+        optStr(data, 'location', 200) &&
+        optStr(data, 'category', 120) &&
+        optStr(data, 'jobType', 80) &&
+        optStr(data, 'salary', 120) &&
+        (data.vacancies is int || data.vacancies is float) && data.vacancies >= 0 && data.vacancies <= 10000 &&
+        optStr(data, 'deadline', 60) &&
+        optStr(data, 'requiredCourse', 200) &&
+        optStr(data, 'description', 3000) &&
+        data.active is bool &&
+        optStr(data, 'circularId', 80) &&
+        optStr(data, 'memoNo', 120) &&
+        optStr(data, 'qualification', 500) &&
+        optStr(data, 'applicationMode', 80) &&
+        optStr(data, 'createdAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJobCircular(data) {
+      return data.keys().hasAll(['id', 'title', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'memoNo', 'publishDateBn', 'deadline', 'title',
+          'issuingAuthority', 'issuingOffice', 'officeAddress', 'introText',
+          'signatoryName', 'signatoryDesignation', 'positions', 'terms',
+          'active', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'title', 1, 300) &&
+        optStr(data, 'memoNo', 140) &&
+        optStr(data, 'publishDateBn', 80) &&
+        optStr(data, 'deadline', 60) &&
+        optStr(data, 'issuingAuthority', 240) &&
+        optStr(data, 'issuingOffice', 240) &&
+        optStr(data, 'officeAddress', 300) &&
+        optStr(data, 'introText', 2500) &&
+        optStr(data, 'signatoryName', 160) &&
+        optStr(data, 'signatoryDesignation', 200) &&
+        optMapList(data, 'positions', 30) &&
+        optStrList(data, 'terms', 40) &&
+        data.active is bool &&
+        optStr(data, 'createdAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFaculty(data) {
+      return data.keys().hasAll(['id', 'nameBn', 'designation', 'status', 'showOnPublic', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'employeeId', 'nameBn', 'nameEn', 'designation', 'department',
+          'courseId', 'qualification', 'specialization', 'officeRoom', 'officeHours',
+          'bio', 'status', 'showOnPublic', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        optStr(data, 'employeeId', 60) &&
+        reqStr(data, 'nameBn', 1, 160) &&
+        optStr(data, 'nameEn', 160) &&
+        reqStr(data, 'designation', 1, 160) &&
+        optStr(data, 'department', 160) &&
+        optStr(data, 'courseId', 80) &&
+        optStr(data, 'qualification', 300) &&
+        optStr(data, 'specialization', 300) &&
+        optStr(data, 'officeRoom', 100) &&
+        optStr(data, 'officeHours', 120) &&
+        optStr(data, 'bio', 1500) &&
+        data.status in ['কর্মরত', 'ছুটিতে', 'অবসরপ্রাপ্ত'] &&
+        data.showOnPublic is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll(['ref', 'nameBn', 'appStatus', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ref', 'ownerUid', 'timestamp', 'courseId', 'courseName', 'batchId', 'batch',
+          'nameBn', 'nameEn', 'fnameBn', 'mnameBn', 'dob', 'nid', 'mobile', 'gMobile',
+          'email', 'district', 'upazila', 'edu', 'inst', 'shift', 'appStatus',
+          'traineeStatus', 'paymentStatus', 'paymentAmount', 'paymentTrxId',
+          'placedCompany', 'jobReady', 'updatedAt'
+        ]) &&
+        isValidId(data.ref) &&
+        optStr(data, 'ownerUid', 128) &&
+        optStr(data, 'timestamp', 60) &&
+        optStr(data, 'courseId', 80) &&
+        optStr(data, 'courseName', 200) &&
+        optStr(data, 'batchId', 80) &&
+        optStr(data, 'batch', 160) &&
+        reqStr(data, 'nameBn', 1, 160) &&
+        optStr(data, 'nameEn', 160) &&
+        optStr(data, 'fnameBn', 160) &&
+        optStr(data, 'mnameBn', 160) &&
+        optStr(data, 'dob', 30) &&
+        optStr(data, 'nid', 40) &&
+        optStr(data, 'mobile', 25) &&
+        optStr(data, 'gMobile', 25) &&
+        optStr(data, 'email', 160) &&
+        optStr(data, 'district', 80) &&
+        optStr(data, 'upazila', 80) &&
+        optStr(data, 'edu', 120) &&
+        optStr(data, 'inst', 200) &&
+        optStr(data, 'shift', 80) &&
+        reqStr(data, 'appStatus', 1, 60) &&
+        optStr(data, 'traineeStatus', 60) &&
+        optStr(data, 'paymentStatus', 60) &&
+        optNum(data, 'paymentAmount', 0, 200000) &&
+        optStr(data, 'paymentTrxId', 80) &&
+        optStr(data, 'placedCompany', 200) &&
+        optBool(data, 'jobReady') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentProfile(data) {
+      return data.keys().hasAll(['ownerUid', 'nameBn', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerUid', 'mobile', 'nameBn', 'nameEn', 'email', 'nid', 'dob',
+          'fatherNameBn', 'motherNameBn', 'district', 'upazila', 'education',
+          'institution', 'skillsSummary', 'preferredWorkArea', 'linkedRoll',
+          'jobReady', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        reqStr(data, 'nameBn', 1, 160) &&
+        optStr(data, 'mobile', 25) &&
+        optStr(data, 'nameEn', 160) &&
+        optStr(data, 'email', 160) &&
+        optStr(data, 'nid', 40) &&
+        optStr(data, 'dob', 30) &&
+        optStr(data, 'fatherNameBn', 160) &&
+        optStr(data, 'motherNameBn', 160) &&
+        optStr(data, 'district', 80) &&
+        optStr(data, 'upazila', 80) &&
+        optStr(data, 'education', 120) &&
+        optStr(data, 'institution', 200) &&
+        optStr(data, 'skillsSummary', 1000) &&
+        optStr(data, 'preferredWorkArea', 200) &&
+        optStr(data, 'linkedRoll', 40) &&
+        optBool(data, 'jobReady') &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'trxId', 'applicantRef', 'amount', 'method', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'trxId', 'applicantRef', 'applicantNameBn', 'courseId',
+          'courseName', 'mobile', 'amount', 'method', 'purpose', 'status',
+          'reconciliationStatus', 'paidAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        optStr(data, 'ownerUid', 128) &&
+        reqStr(data, 'trxId', 1, 80) &&
+        reqStr(data, 'applicantRef', 1, 40) &&
+        optStr(data, 'applicantNameBn', 160) &&
+        optStr(data, 'courseId', 80) &&
+        optStr(data, 'courseName', 200) &&
+        optStr(data, 'mobile', 25) &&
+        (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 500000 &&
+        reqStr(data, 'method', 1, 40) &&
+        optStr(data, 'purpose', 200) &&
+        data.status in ['পরিশোধিত', 'অপেক্ষমাণ', 'মওকুফ (সরকারি)'] &&
+        optStr(data, 'reconciliationStatus', 40) &&
+        optStr(data, 'paidAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll(['id', 'certNo', 'traineeNameBn', 'courseName', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'certNo', 'traineeRef', 'traineeNameBn', 'traineeNameEn',
+          'fatherNameBn', 'courseName', 'batchTitle', 'level', 'issueDate',
+          'grade', 'status', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        optStr(data, 'ownerUid', 128) &&
+        reqStr(data, 'certNo', 1, 80) &&
+        optStr(data, 'traineeRef', 40) &&
+        reqStr(data, 'traineeNameBn', 1, 160) &&
+        optStr(data, 'traineeNameEn', 160) &&
+        optStr(data, 'fatherNameBn', 160) &&
+        reqStr(data, 'courseName', 1, 200) &&
+        optStr(data, 'batchTitle', 160) &&
+        optStr(data, 'level', 100) &&
+        optStr(data, 'issueDate', 40) &&
+        optStr(data, 'grade', 60) &&
+        data.status in ['সক্রিয়', 'স্থগিত', 'বাতিল'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicCertificate(data) {
+      return data.keys().hasAll(['certNo', 'traineeNameBn', 'courseName', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'certNo', 'traineeRef', 'traineeNameBn', 'courseName', 'batchTitle',
+          'level', 'issueDate', 'grade', 'status', 'updatedAt'
+        ]) &&
+        isValidId(data.certNo) &&
+        optStr(data, 'traineeRef', 40) &&
+        reqStr(data, 'traineeNameBn', 1, 160) &&
+        reqStr(data, 'courseName', 1, 200) &&
+        optStr(data, 'batchTitle', 160) &&
+        optStr(data, 'level', 100) &&
+        optStr(data, 'issueDate', 40) &&
+        optStr(data, 'grade', 60) &&
+        data.status in ['সক্রিয়', 'স্থগিত', 'বাতিল'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll(['id', 'ticketNo', 'applicantName', 'subject', 'message', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'ticketNo', 'applicantName', 'mobile', 'refNo',
+          'category', 'subject', 'message', 'priority', 'status',
+          'adminReply', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        optStr(data, 'ownerUid', 128) &&
+        reqStr(data, 'ticketNo', 1, 60) &&
+        reqStr(data, 'applicantName', 1, 160) &&
+        optStr(data, 'mobile', 25) &&
+        optStr(data, 'refNo', 40) &&
+        optStr(data, 'category', 120) &&
+        reqStr(data, 'subject', 1, 200) &&
+        reqStr(data, 'message', 1, 2500) &&
+        (!('priority' in data) || data.priority in ['সাধারণ', 'উচ্চ', 'জরুরি']) &&
+        data.status in ['খোলা', 'প্রক্রিয়াধীন', 'সমাধানকৃত', 'বন্ধ'] &&
+        optStr(data, 'adminReply', 2500) &&
+        optStr(data, 'createdAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidResult(data) {
+      return data.keys().hasAll(['id', 'resultKind', 'applicantRef', 'nameBn', 'totalScore', 'published', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'resultKind', 'applicantRef', 'nameBn', 'courseId', 'courseName',
+          'batchTitle', 'shift', 'totalScore', 'gradeOrStatus', 'meritRank',
+          'passed', 'published', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.resultKind in ['admission', 'course'] &&
+        reqStr(data, 'applicantRef', 1, 40) &&
+        reqStr(data, 'nameBn', 1, 160) &&
+        optStr(data, 'courseId', 80) &&
+        optStr(data, 'courseName', 200) &&
+        optStr(data, 'batchTitle', 160) &&
+        optStr(data, 'shift', 80) &&
+        (data.totalScore is int || data.totalScore is float) && data.totalScore >= 0 && data.totalScore <= 1000 &&
+        optStr(data, 'gradeOrStatus', 80) &&
+        optNum(data, 'meritRank', 1, 100000) &&
+        optBool(data, 'passed') &&
+        data.published is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJobApplication(data) {
+      return data.keys().hasAll(['id', 'jobId', 'applicantName', 'status', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'jobId', 'jobTitle', 'company', 'applicantName',
+          'mobile', 'email', 'trade', 'experience', 'status', 'appliedAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        optStr(data, 'ownerUid', 128) &&
+        isValidId(data.jobId) &&
+        optStr(data, 'jobTitle', 240) &&
+        optStr(data, 'company', 200) &&
+        reqStr(data, 'applicantName', 1, 160) &&
+        optStr(data, 'mobile', 25) &&
+        optStr(data, 'email', 160) &&
+        optStr(data, 'trade', 160) &&
+        optStr(data, 'experience', 500) &&
+        data.status in ['আবেদন গৃহীত', 'শর্টলিস্টেড', 'সাক্ষাৎকার', 'নিয়োগপ্রাপ্ত', 'বাতিল'] &&
+        optStr(data, 'appliedAt', 60) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoutine(data) {
+      return data.keys().hasAll(['id', 'subject', 'dayOfWeek', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'courseId', 'courseName', 'batchTitle', 'shift', 'dayOfWeek',
+          'startTime', 'endTime', 'subject', 'room', 'instructorName', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        optStr(data, 'courseId', 80) &&
+        optStr(data, 'courseName', 200) &&
+        optStr(data, 'batchTitle', 160) &&
+        optStr(data, 'shift', 80) &&
+        reqStr(data, 'dayOfWeek', 1, 40) &&
+        optStr(data, 'startTime', 30) &&
+        optStr(data, 'endTime', 30) &&
+        reqStr(data, 'subject', 1, 240) &&
+        optStr(data, 'room', 120) &&
+        optStr(data, 'instructorName', 160) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['id', 'title', 'examDate', 'published', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'courseId', 'courseName', 'batchTitle', 'examType',
+          'examDate', 'startTime', 'endTime', 'room', 'totalMarks', 'passMarks',
+          'published', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        reqStr(data, 'title', 1, 240) &&
+        optStr(data, 'courseId', 80) &&
+        optStr(data, 'courseName', 200) &&
+        optStr(data, 'batchTitle', 160) &&
+        optStr(data, 'examType', 60) &&
+        reqStr(data, 'examDate', 1, 40) &&
+        optStr(data, 'startTime', 30) &&
+        optStr(data, 'endTime', 30) &&
+        optStr(data, 'room', 120) &&
+        optNum(data, 'totalMarks', 0, 1000) &&
+        optNum(data, 'passMarks', 0, 1000) &&
+        data.published is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'actor', 'module', 'action', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'actorUid', 'actor', 'role', 'module', 'action', 'detail', 'createdAt']) &&
+        isValidId(data.id) &&
+        optStr(data, 'actorUid', 128) &&
+        reqStr(data, 'actor', 1, 120) &&
+        optStr(data, 'role', 40) &&
+        reqStr(data, 'module', 1, 80) &&
+        reqStr(data, 'action', 1, 80) &&
+        optStr(data, 'detail', 500) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'studentNameBn', 'category', 'subject', 'message', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'studentNameBn', 'mobile', 'category',
+          'subject', 'message', 'status', 'adminReply', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.ownerUid) &&
+        reqStr(data, 'studentNameBn', 1, 160) &&
+        optStr(data, 'mobile', 25) &&
+        data.category in ['মতামত / ফিডব্যাক', 'অভিযোগ'] &&
+        reqStr(data, 'subject', 1, 200) &&
+        reqStr(data, 'message', 1, 2000) &&
+        data.status in ['নতুন', 'পর্যালোচনাধীন', 'সমাধানকৃত'] &&
+        optStr(data, 'adminReply', 2000) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -----------------------------------------------------------------------
+    // Connectivity Check Document
+    // -----------------------------------------------------------------------
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Identity & Admin Registry
+    // -----------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminRole(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(userId) && isValidAdminRole(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isValidUserAccount(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isOwner(userId) || isAdmin());
+      allow update: if isVerified() && isValidId(userId) && isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'linkedMobile', 'linkedRef', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // -----------------------------------------------------------------------
+    // Portal Settings
+    // -----------------------------------------------------------------------
+    match /portalSettings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'site' || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidPortalSetting(incoming()) &&
+        incoming().id == settingId && incoming().updatedAt == request.time &&
+        (settingId == 'site' ? incoming().isPublic == true : incoming().isPublic == false);
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // -----------------------------------------------------------------------
+    // Public Catalog Collections (Admin Write Only)
+    // -----------------------------------------------------------------------
+    match /courses/{courseId} {
+      allow get: if isValidId(courseId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(courseId) && isValidCourse(incoming()) && incoming().id == courseId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /batches/{batchId} {
+      allow get: if isValidId(batchId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(batchId) && isValidBatch(incoming()) && incoming().id == batchId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(batchId);
+    }
+
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(noticeId) && isValidNotice(incoming()) && incoming().id == noticeId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(eventId) && isValidEvent(incoming()) && incoming().id == eventId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(jobId) && isValidJob(incoming()) && incoming().id == jobId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(jobId);
+    }
+
+    match /jobCirculars/{circularId} {
+      allow get: if isValidId(circularId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(circularId) && isValidJobCircular(incoming()) && incoming().id == circularId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(circularId);
+    }
+
+    match /faculty/{facultyId} {
+      allow get: if isValidId(facultyId) && (existing().showOnPublic == true || isAdmin());
+      allow list: if existing().showOnPublic == true || isAdmin();
+      allow create, update: if isAdmin() && isValidId(facultyId) && isValidFaculty(incoming()) && incoming().id == facultyId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(facultyId);
+    }
+
+    match /routines/{routineId} {
+      allow get: if isValidId(routineId);
+      allow list: if true;
+      allow create, update: if isAdmin() && isValidId(routineId) && isValidRoutine(incoming()) && incoming().id == routineId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(routineId);
+    }
+
+    match /exams/{examId} {
+      allow get: if isValidId(examId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create, update: if isAdmin() && isValidId(examId) && isValidExam(incoming()) && incoming().id == examId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(examId);
+    }
+
+    match /results/{resultId} {
+      allow get: if isValidId(resultId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+      allow create, update: if isAdmin() && isValidId(resultId) && isValidResult(incoming()) && incoming().id == resultId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(resultId);
+    }
+
+    // -----------------------------------------------------------------------
+    // PII-Protected Records
+    // -----------------------------------------------------------------------
+    match /applications/{appId} {
+      allow get: if isValidId(appId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(appId) && isValidApplication(incoming()) &&
+        incoming().ref == appId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().ownerUid == request.auth.uid && incoming().appStatus == 'অপেক্ষমাণ')
+        );
+      allow update: if isVerified() && isValidId(appId) && isValidApplication(incoming()) &&
+        incoming().ref == existing().ref &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    match /studentProfiles/{profileId} {
+      allow get: if isValidId(profileId) && (isAdmin() || isOwner(profileId) || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(profileId) && isValidStudentProfile(incoming()) &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (isOwner(profileId) && incoming().ownerUid == request.auth.uid));
+      allow update: if isVerified() && isValidId(profileId) && isValidStudentProfile(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(profileId) &&
+            incoming().ownerUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mobile', 'nameBn', 'nameEn', 'email', 'nid', 'dob',
+              'fatherNameBn', 'motherNameBn', 'district', 'upazila',
+              'education', 'institution', 'skillsSummary', 'preferredWorkArea',
+              'linkedRoll', 'jobReady', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(profileId);
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isAdmin() && isValidId(paymentId) && isValidPayment(incoming()) && incoming().id == paymentId && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(paymentId) && isValidPayment(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    match /certificates/{certId} {
+      allow get: if isValidId(certId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create, update: if isAdmin() && isValidId(certId) && isValidCertificate(incoming()) && incoming().id == certId && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(certId);
+    }
+
+    match /publicCertificates/{certNo} {
+      allow get: if isValidId(certNo);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(certNo) && isValidPublicCertificate(incoming()) && incoming().certNo == certNo && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(certNo);
+    }
+
+    match /tickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(ticketId) && isValidTicket(incoming()) &&
+        incoming().id == ticketId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().ownerUid == request.auth.uid && incoming().status == 'খোলা' && !('adminReply' in incoming()))
+        );
+      allow update: if isVerified() && isValidId(ticketId) && isValidTicket(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isSignedIn() &&
+            existing().ownerUid == request.auth.uid &&
+            existing().status != 'বন্ধ' &&
+            incoming().status == 'বন্ধ' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(ticketId);
+    }
+
+    match /jobApplications/{jobAppId} {
+      allow get: if isValidId(jobAppId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(jobAppId) && isValidJobApplication(incoming()) &&
+        incoming().id == jobAppId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().ownerUid == request.auth.uid && incoming().status == 'আবেদন গৃহীত')
+        );
+      allow update: if isAdmin() && isValidId(jobAppId) && isValidJobApplication(incoming()) && incoming().id == existing().id && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(jobAppId);
+    }
+
+    match /feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(feedbackId) && isValidFeedback(incoming()) &&
+        incoming().id == feedbackId &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || (incoming().status == 'নতুন' && !('adminReply' in incoming())));
+      allow update: if isAdmin() && isValidId(feedbackId) && isValidFeedback(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(feedbackId);
+    }
+
+    // -----------------------------------------------------------------------
+    // Append-Only Audit Logs
+    // -----------------------------------------------------------------------
+    match /activityLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidActivityLog(incoming()) &&
+        incoming().id == logId &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
+    }
+  }
+}

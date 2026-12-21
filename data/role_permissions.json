@@ -1,0 +1,91 @@
+{
+  "super_admin": {
+    "sections": [
+      "overview",
+      "batches",
+      "admissions",
+      "admission_results",
+      "attendance_sheets",
+      "results",
+      "id_cards",
+      "certificates",
+      "operations",
+      "extended_hub",
+      "sms_payments",
+      "finance_advanced",
+      "staff_hr",
+      "faculty",
+      "tickets",
+      "internal_mail",
+      "courses_notices",
+      "jobs",
+      "analytics",
+      "system_tools",
+      "site_settings"
+    ],
+    "actions": [
+      "create_edit",
+      "delete_records",
+      "approve_admission",
+      "manage_payments",
+      "send_sms_email",
+      "export_data",
+      "manage_settings",
+      "manage_rbac"
+    ]
+  },
+  "accountant": {
+    "sections": [
+      "overview",
+      "admissions",
+      "sms_payments",
+      "finance_advanced",
+      "staff_hr",
+      "internal_mail",
+      "analytics"
+    ],
+    "actions": [
+      "create_edit",
+      "manage_payments",
+      "export_data"
+    ]
+  },
+  "trainer": {
+    "sections": [
+      "overview",
+      "batches",
+      "attendance_sheets",
+      "admission_results",
+      "results",
+      "id_cards",
+      "certificates",
+      "operations",
+      "extended_hub",
+      "internal_mail"
+    ],
+    "actions": [
+      "create_edit",
+      "export_data"
+    ]
+  },
+  "operator": {
+    "sections": [
+      "overview",
+      "batches",
+      "admissions",
+      "attendance_sheets",
+      "id_cards",
+      "tickets",
+      "internal_mail",
+      "courses_notices",
+      "jobs",
+      "extended_hub"
+    ],
+    "actions": [
+      "create_edit",
+      "approve_admission",
+      "send_sms_email",
+      "export_data"
+    ]
+  }
+}
