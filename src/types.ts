@@ -1411,3 +1411,79 @@ export interface InternalMailSummaryResponse {
   counts: InternalMailFolderCounts;
 }
 
+export interface AdminStudentLinkedApp {
+  ref: string;
+  courseName?: string;
+  batch?: string;
+  shift: string;
+  appStatus: string;
+  traineeStatus: string;
+  paymentStatus?: string;
+  paymentAmount?: number;
+  submittedAt: string;
+}
+
+export interface AdminStudentUserSummary {
+  id: string;
+  mobile: string;
+  nameBn: string;
+  nameEn: string;
+  email?: string;
+  nid: string;
+  dob: string;
+  gender?: string;
+  maritalStatus?: string;
+  religion?: string;
+  profession?: string;
+  fatherNameBn: string;
+  motherNameBn: string;
+  guardianMobile: string;
+  division?: string;
+  district: string;
+  upazila: string;
+  postOffice?: string;
+  area?: string;
+  education: string;
+  institution?: string;
+  linkedRoll?: string;
+  jobReady?: boolean;
+  hasPhoto: boolean;
+  photoData?: string;
+  hasNidDoc: boolean;
+  nidDocName?: string;
+  hasCertDoc: boolean;
+  certDocName?: string;
+  documentsCount: number;
+  submittedRefs: string[];
+  applications: AdminStudentLinkedApp[];
+  applicationsCount: number;
+  jobAppsCount: number;
+  totalPaidAmount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminStudentUsersStats {
+  totalAccounts: number;
+  linkedWithApps: number;
+  totalLinkedApps: number;
+  withDocuments: number;
+  jobReadyCount: number;
+}
+
+export interface AdminStudentUserDetail {
+  profile: StudentProfile;
+  submittedRefs: string[];
+  applications: ApplicationRecord[];
+  payments: PaymentRecord[];
+  jobApplications: Array<{
+    id: string;
+    jobTitle: string;
+    company: string;
+    trade: string;
+    status: string;
+    appliedAt: string;
+  }>;
+}
+
+

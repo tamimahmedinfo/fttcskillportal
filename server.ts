@@ -2891,12 +2891,30 @@ function resolveAdminRouteAccess(method: string, subPath: string): RouteAccessRu
     };
   }
 
+  if (p === '/applications/bulk-delete') {
+    return {
+      pattern: /.*/,
+      sections: ['admissions', 'batches'],
+      action: 'delete_records',
+      labelBn: 'ভর্তি বাল্ক ডিলিট',
+    };
+  }
+
   if (p.startsWith('/applications/')) {
     return {
       pattern: /.*/,
       sections: ['admissions', 'batches'],
       action: m === 'DELETE' ? 'delete_records' : 'create_edit',
       labelBn: 'ভর্তি আবেদন',
+    };
+  }
+
+  if (p === '/student-users' || p.startsWith('/student-users/')) {
+    return {
+      pattern: /.*/,
+      sections: ['student_users', 'admissions'],
+      action: m === 'GET' ? undefined : m === 'DELETE' ? 'delete_records' : 'create_edit',
+      labelBn: 'স্টুডেন্ট অ্যাকাউন্ট / ইউজার',
     };
   }
 
@@ -9256,11 +9274,397 @@ ${noticesSummary}
     res.json({ status: 'success', data: updated, autoSms });
   });
 
-  app.delete('/api/admin/applications/:ref', requireAdminAuth, (req, res) => {
+  function cleanupDeletedRefsFromStudentProfiles(deletedRefsUpper: Set<string>): void {
+    if (deletedRefsUpper.size === 0) return;
+    try {
+      const profiles = readJsonStore(STUDENT_PROFILES_FILE, getSeedStudentProfiles);
+      let changed = false;
+      const updatedProfiles = profiles.map((entry) => {
+        const nextRefs = Array.isArray(entry.submittedRefs)
+          ? entry.submittedRefs.filter((r) => !deletedRefsUpper.has(String(r || '').toUpperCase()))
+          : [];
+        const prevRoll = String(entry.profile.linkedRoll || '').toUpperCase();
+        const rollRemoved = prevRoll && deletedRefsUpper.has(prevRoll);
+        if (nextRefs.length !== (entry.submittedRefs?.length || 0) || rollRemoved) {
+          changed = true;
+          return {
+            ...entry,
+            submittedRefs: nextRefs,
+            profile: {
+              ...entry.profile,
+              linkedRoll: rollRemoved ? nextRefs[0] || undefined : entry.profile.linkedRoll,
+            },
+          };
+        }
+        return entry;
+      });
+      if (changed) {
+        writeJsonStore(STUDENT_PROFILES_FILE, updatedProfiles);
+      }
+    } catch {
+      // Non-blocking reference cleanup
+    }
+  }
+
+  app.delete('/api/admin/applications/:ref', requireAdminAuth, (req: AdminAuthRequest, res) => {
     const ref = normalizeRef(String(req.params.ref || ''));
+    if (!ref) {
+      res.status(400).json({ status: 'error', message: 'সঠিক রোল/রেফারেন্স নম্বর দিন।' });
+      return;
+    }
     const records = readJsonStore(APPS_FILE, getSeedApplications);
-    writeJsonStore(APPS_FILE, records.filter((r) => r.ref.toUpperCase() !== ref));
-    res.json({ status: 'success' });
+    const target = records.find((r) => r.ref.toUpperCase() === ref);
+    if (!target) {
+      res.status(404).json({ status: 'error', message: 'আবেদনটি পাওয়া যায়নি।' });
+      return;
+    }
+    writeJsonStore(
+      APPS_FILE,
+      records.filter((r) => r.ref.toUpperCase() !== ref)
+    );
+    cleanupDeletedRefsFromStudentProfiles(new Set([ref]));
+    appendActivityLog(
+      'ভর্তি আবেদন',
+      'আবেদন মুছে ফেলা',
+      `${target.nameBn || target.nameEn} (${ref}) এর আবেদন স্থায়ীভাবে মুছে ফেলা হয়েছে।`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+    res.json({ status: 'success', deletedRef: ref });
+  });
+
+  app.post('/api/admin/applications/bulk-delete', requireAdminAuth, (req: AdminAuthRequest, res) => {
+    const rawRefs = Array.isArray((req.body as { refs?: unknown } | undefined)?.refs)
+      ? ((req.body as { refs: unknown[] }).refs)
+      : [];
+    const uniqueRefs = Array.from(
+      new Set(
+        rawRefs
+          .filter((r): r is string => typeof r === 'string')
+          .map((r) => normalizeRef(r))
+          .filter(Boolean)
+      )
+    ).slice(0, 500);
+
+    if (uniqueRefs.length === 0) {
+      res.status(400).json({ status: 'error', message: 'মুছে ফেলার জন্য অন্তত একটি আবেদন নির্বাচন করুন।' });
+      return;
+    }
+
+    const refSet = new Set(uniqueRefs);
+    const records = readJsonStore(APPS_FILE, getSeedApplications);
+    const deletedRefs: string[] = [];
+    const remaining = records.filter((r) => {
+      const upper = r.ref.toUpperCase();
+      if (refSet.has(upper)) {
+        deletedRefs.push(r.ref);
+        return false;
+      }
+      return true;
+    });
+
+    if (deletedRefs.length === 0) {
+      res.status(404).json({ status: 'error', message: 'নির্বাচিত কোনো আবেদন পাওয়া যায়নি।' });
+      return;
+    }
+
+    writeJsonStore(APPS_FILE, remaining);
+    cleanupDeletedRefsFromStudentProfiles(new Set(deletedRefs.map((r) => r.toUpperCase())));
+    appendActivityLog(
+      'ভর্তি আবেদন',
+      'বাল্ক আবেদন ডিলিট',
+      `${deletedRefs.length}টি আবেদন (${deletedRefs.slice(0, 5).join(', ')}${deletedRefs.length > 5 ? '...' : ''}) স্থায়ীভাবে মুছে ফেলা হয়েছে।`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+
+    res.json({
+      status: 'success',
+      deletedCount: deletedRefs.length,
+      deletedRefs,
+    });
+  });
+
+  // ---------------- ADMIN STUDENT ACCOUNTS / USERS ----------------
+  app.get('/api/admin/student-users', requireAdminAuth, (req, res) => {
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const store = readJsonStore(STUDENT_PROFILES_FILE, getSeedStudentProfiles);
+    const apps = readJsonStore(APPS_FILE, getSeedApplications);
+    const jobApps = readJsonStore(JOB_APPS_FILE, getSeedJobApps);
+    const payments = readJsonStore(PAYMENTS_FILE, getSeedPayments).map(normalizePaymentRecord);
+
+    const appByRef = new Map<string, ApplicationRecord>();
+    const appsByMobile = new Map<string, ApplicationRecord[]>();
+    for (const a of apps) {
+      appByRef.set(a.ref.toUpperCase(), a);
+      const mob = normalizePhone(a.mobile);
+      if (mob) {
+        const list = appsByMobile.get(mob) || [];
+        list.push(a);
+        appsByMobile.set(mob, list);
+      }
+    }
+
+    const jobAppsCountByMobile = new Map<string, number>();
+    for (const ja of jobApps) {
+      const mob = normalizePhone(ja.mobile);
+      if (mob) {
+        jobAppsCountByMobile.set(mob, (jobAppsCountByMobile.get(mob) || 0) + 1);
+      }
+    }
+
+    const paidByRef = new Map<string, number>();
+    for (const pay of payments) {
+      if (pay.status === 'পরিশোধিত' && pay.applicantRef) {
+        const key = pay.applicantRef.toUpperCase();
+        paidByRef.set(key, Math.max(paidByRef.get(key) || 0, Number(pay.amount) || 0));
+      }
+    }
+
+    let linkedWithApps = 0;
+    let totalLinkedApps = 0;
+    let withDocuments = 0;
+    let jobReadyCount = 0;
+
+    const allUsers = store.map((entry) => {
+      const p = entry.profile;
+      const normMob = normalizePhone(p.mobile);
+      const linkedMap = new Map<string, ApplicationRecord>();
+      for (const ref of entry.submittedRefs || []) {
+        const found = appByRef.get(String(ref || '').toUpperCase());
+        if (found) linkedMap.set(found.ref.toUpperCase(), found);
+      }
+      if (p.linkedRoll) {
+        const found = appByRef.get(p.linkedRoll.toUpperCase());
+        if (found) linkedMap.set(found.ref.toUpperCase(), found);
+      }
+      if (normMob) {
+        for (const found of appsByMobile.get(normMob) || []) {
+          linkedMap.set(found.ref.toUpperCase(), found);
+        }
+      }
+
+      const linkedApps = Array.from(linkedMap.values());
+      const linkedAppsSummary = linkedApps.map((a) => ({
+        ref: a.ref,
+        courseName: a.courseName,
+        batch: a.batch,
+        shift: a.shift,
+        appStatus: a.appStatus,
+        traineeStatus: a.traineeStatus,
+        paymentStatus: a.paymentStatus || (paidByRef.has(a.ref.toUpperCase()) ? 'পরিশোধিত' : undefined),
+        paymentAmount: a.paymentAmount || paidByRef.get(a.ref.toUpperCase()) || undefined,
+        submittedAt: a.timestamp,
+      }));
+
+      const totalPaidAmount = linkedApps.reduce((sum, a) => {
+        const key = a.ref.toUpperCase();
+        if (paidByRef.has(key)) return sum + (paidByRef.get(key) || 0);
+        if (a.paymentStatus === 'পরিশোধিত') return sum + (Number(a.paymentAmount) || 0);
+        return sum;
+      }, 0);
+
+      const docsCount = Array.isArray(p.documents) ? p.documents.length : 0;
+      const hasNidDoc = Boolean(p.nidDocData);
+      const hasCertDoc = Boolean(p.certDocData);
+      const hasAnyDoc = hasNidDoc || hasCertDoc || docsCount > 0;
+
+      if (linkedAppsSummary.length > 0) linkedWithApps += 1;
+      totalLinkedApps += linkedAppsSummary.length;
+      if (hasAnyDoc) withDocuments += 1;
+      if (p.jobReady) jobReadyCount += 1;
+
+      return {
+        id: p.id,
+        mobile: p.mobile,
+        nameBn: p.nameBn,
+        nameEn: p.nameEn,
+        email: p.email || undefined,
+        nid: p.nid || '',
+        dob: p.dob || '',
+        gender: p.gender || undefined,
+        maritalStatus: p.maritalStatus || undefined,
+        religion: p.religion || undefined,
+        profession: p.profession || undefined,
+        fatherNameBn: p.fatherNameBn || '',
+        motherNameBn: p.motherNameBn || '',
+        guardianMobile: p.guardianMobile || '',
+        division: p.division || undefined,
+        district: p.district || '',
+        upazila: p.upazila || '',
+        postOffice: p.postOffice || undefined,
+        area: p.area || undefined,
+        education: p.education || '',
+        institution: p.institution || undefined,
+        linkedRoll: p.linkedRoll || undefined,
+        jobReady: Boolean(p.jobReady),
+        hasPhoto: Boolean(p.photoData),
+        photoData: p.photoData && p.photoData.length <= 200000 ? p.photoData : undefined,
+        hasNidDoc,
+        nidDocName: p.nidDocName || undefined,
+        hasCertDoc,
+        certDocName: p.certDocName || undefined,
+        documentsCount: docsCount,
+        submittedRefs: Array.from(new Set(entry.submittedRefs || [])),
+        applications: linkedAppsSummary,
+        applicationsCount: linkedAppsSummary.length,
+        jobAppsCount: normMob ? jobAppsCountByMobile.get(normMob) || 0 : 0,
+        totalPaidAmount,
+        createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
+      };
+    });
+
+    const filteredUsers = query
+      ? allUsers.filter((u) => {
+          const hay = [
+            u.nameBn,
+            u.nameEn,
+            u.mobile,
+            u.email || '',
+            u.nid,
+            u.district,
+            u.upazila,
+            u.linkedRoll || '',
+            ...u.submittedRefs,
+            ...u.applications.map((a) => `${a.ref} ${a.courseName || ''}`),
+          ]
+            .join(' ')
+            .toLowerCase();
+          return hay.includes(query);
+        })
+      : allUsers;
+
+    res.json({
+      status: 'success',
+      users: filteredUsers,
+      total: allUsers.length,
+      stats: {
+        totalAccounts: allUsers.length,
+        linkedWithApps,
+        totalLinkedApps,
+        withDocuments,
+        jobReadyCount,
+      },
+    });
+  });
+
+  app.get('/api/admin/student-users/:id', requireAdminAuth, (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ status: 'error', message: 'সঠিক স্টুডেন্ট অ্যাকাউন্ট আইডি দিন।' });
+      return;
+    }
+    const store = readJsonStore(STUDENT_PROFILES_FILE, getSeedStudentProfiles);
+    const entry = store.find((s) => s.profile.id === id);
+    if (!entry) {
+      res.status(404).json({ status: 'error', message: 'স্টুডেন্ট অ্যাকাউন্ট পাওয়া যায়নি।' });
+      return;
+    }
+
+    const p = entry.profile;
+    const normMob = normalizePhone(p.mobile);
+    const refSet = new Set(
+      [...(entry.submittedRefs || []), p.linkedRoll || '']
+        .map((r) => String(r || '').toUpperCase())
+        .filter(Boolean)
+    );
+
+    const apps = readJsonStore(APPS_FILE, getSeedApplications);
+    const linkedApps = apps.filter(
+      (a) =>
+        refSet.has(a.ref.toUpperCase()) ||
+        (normMob && normalizePhone(a.mobile) === normMob)
+    );
+    const linkedRefSet = new Set(linkedApps.map((a) => a.ref.toUpperCase()));
+
+    const payments = readJsonStore(PAYMENTS_FILE, getSeedPayments)
+      .map(normalizePaymentRecord)
+      .filter((pay) => linkedRefSet.has(pay.applicantRef.toUpperCase()));
+
+    const jobApps = readJsonStore(JOB_APPS_FILE, getSeedJobApps)
+      .filter((ja) => normMob && normalizePhone(ja.mobile) === normMob)
+      .map((ja) => ({
+        id: ja.id,
+        jobTitle: ja.jobTitle,
+        company: ja.company,
+        trade: ja.trade,
+        status: ja.status,
+        appliedAt: ja.appliedAt,
+      }));
+
+    // Return sanitized profile without entry.auth credentials
+    res.json({
+      status: 'success',
+      data: {
+        profile: p,
+        submittedRefs: Array.from(new Set(entry.submittedRefs || [])),
+        applications: linkedApps,
+        payments,
+        jobApplications: jobApps,
+      },
+    });
+  });
+
+  app.delete('/api/admin/student-users/:id', requireAdminAuth, (req: AdminAuthRequest, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!id) {
+      res.status(400).json({ status: 'error', message: 'সঠিক স্টুডেন্ট অ্যাকাউন্ট আইডি দিন।' });
+      return;
+    }
+    const deleteApplications =
+      String(req.query.deleteApplications || '').toLowerCase() === 'true' ||
+      Boolean((req.body as { deleteApplications?: boolean } | undefined)?.deleteApplications);
+
+    const store = readJsonStore(STUDENT_PROFILES_FILE, getSeedStudentProfiles);
+    const target = store.find((s) => s.profile.id === id);
+    if (!target) {
+      res.status(404).json({ status: 'error', message: 'স্টুডেন্ট অ্যাকাউন্ট পাওয়া যায়নি।' });
+      return;
+    }
+
+    writeJsonStore(
+      STUDENT_PROFILES_FILE,
+      store.filter((s) => s.profile.id !== id)
+    );
+
+    let deletedAppsCount = 0;
+    if (deleteApplications) {
+      const normMob = normalizePhone(target.profile.mobile);
+      const refSet = new Set(
+        [...(target.submittedRefs || []), target.profile.linkedRoll || '']
+          .map((r) => String(r || '').toUpperCase())
+          .filter(Boolean)
+      );
+      const apps = readJsonStore(APPS_FILE, getSeedApplications);
+      const remainingApps = apps.filter((a) => {
+        const shouldRemove =
+          refSet.has(a.ref.toUpperCase()) ||
+          (normMob && normalizePhone(a.mobile) === normMob);
+        if (shouldRemove) {
+          deletedAppsCount += 1;
+          return false;
+        }
+        return true;
+      });
+      if (deletedAppsCount > 0) {
+        writeJsonStore(APPS_FILE, remainingApps);
+      }
+    }
+
+    appendActivityLog(
+      'স্টুডেন্ট অ্যাকাউন্ট',
+      'ইউজার অ্যাকাউন্ট মুছে ফেলা',
+      `${target.profile.nameBn || target.profile.nameEn} (${target.profile.mobile}) এর অ্যাকাউন্ট মুছে ফেলা হয়েছে${deletedAppsCount > 0 ? ` এবং ${deletedAppsCount}টি সংযুক্ত আবেদনসহ` : ''}।`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+
+    res.json({
+      status: 'success',
+      deletedProfileId: id,
+      deletedAppsCount,
+    });
   });
 
   app.post('/api/admin/courses', requireAdminAuth, (req, res) => {

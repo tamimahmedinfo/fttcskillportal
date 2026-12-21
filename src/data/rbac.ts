@@ -4,6 +4,7 @@ export type AdminSectionId =
   | 'overview'
   | 'batches'
   | 'admissions'
+  | 'student_users'
   | 'admission_results'
   | 'attendance_sheets'
   | 'bulk_docs'
@@ -102,6 +103,7 @@ export const ADMIN_SECTION_LIST: AdminSectionMeta[] = [
   { id: 'overview', label: 'ওভারভিউ', group: 'মূল ও ভর্তি', alwaysAllowedForSuperAdmin: true },
   { id: 'batches', label: 'ভর্তি ব্যাচ ও ডেটা', group: 'মূল ও ভর্তি' },
   { id: 'admissions', label: 'ভর্তি আবেদন', group: 'মূল ও ভর্তি' },
+  { id: 'student_users', label: 'স্টুডেন্ট অ্যাকাউন্ট / ইউজার', group: 'মূল ও ভর্তি' },
   { id: 'admission_results', label: 'ভর্তি পরীক্ষার রেজাল্ট', group: 'মূল ও ভর্তি' },
   { id: 'attendance_sheets', label: 'হাজিরা শীট জেনারেটর', group: 'একাডেমিক ও সনদ' },
   { id: 'bulk_docs', label: 'বাল্ক ডকুমেন্ট ও ব্যাচ প্রিন্ট', group: 'একাডেমিক ও সনদ' },
@@ -211,6 +213,7 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
       'overview',
       'batches',
       'admissions',
+      'student_users',
       'attendance_sheets',
       'bulk_docs',
       'id_cards',
@@ -265,6 +268,10 @@ export function sanitizeRolePermissionsMatrix(input: unknown): RolePermissionsMa
     Array.isArray(rawSuperSections) &&
     rawSuperSections.length > 0 &&
     !rawSuperSections.includes('bulk_docs');
+  const isLegacyPreStudentUsersMatrix =
+    Array.isArray(rawSuperSections) &&
+    rawSuperSections.length > 0 &&
+    !rawSuperSections.includes('student_users');
 
   for (const role of ALL_ADMIN_ROLES) {
     if (role === 'super_admin') {
@@ -294,6 +301,13 @@ export function sanitizeRolePermissionsMatrix(input: unknown): RolePermissionsMa
       !cleanSections.includes('bulk_docs')
     ) {
       cleanSections.push('bulk_docs');
+    }
+    if (
+      isLegacyPreStudentUsersMatrix &&
+      defaults[role].sections.includes('student_users') &&
+      !cleanSections.includes('student_users')
+    ) {
+      cleanSections.push('student_users');
     }
     const cleanActions = Array.from(
       new Set(rawActions.filter((a): a is AdminActionPermission => typeof a === 'string' && VALID_ACTION_SET.has(a)))

@@ -17,6 +17,7 @@ import { AdminSmartControlCenter } from '../components/admin/AdminSmartControlCe
 import { AdminThemeControlSection } from '../components/admin/AdminThemeControlSection';
 import { AdminSmsPaymentSection } from '../components/admin/AdminSmsPaymentSection';
 import { AdminStaffHrSection } from '../components/admin/AdminStaffHrSection';
+import { AdminStudentUsersSection } from '../components/admin/AdminStudentUsersSection';
 import { AdminSystemToolsSection } from '../components/admin/AdminSystemToolsSection';
 import { AdminFirebaseBackendSection } from '../components/admin/AdminFirebaseBackendSection';
 import { AdminTicketsSection } from '../components/admin/AdminTicketsSection';
@@ -92,6 +93,7 @@ type AdminSection =
   | 'overview'
   | 'batches'
   | 'admissions'
+  | 'student_users'
   | 'admission_results'
   | 'attendance_sheets'
   | 'bulk_docs'
@@ -195,6 +197,7 @@ const PLACEHOLDER_PHOTO =
 export function AdminPage({ onNavigate }: AdminPageProps) {
   const [token, setToken] = useState<string | null>(null);
   const [mailUnreadCount, setMailUnreadCount] = useState(0);
+  const [studentUsersCount, setStudentUsersCount] = useState(0);
   useEffect(() => {
     setAdminAuthToken(token);
   }, [token]);
@@ -1234,7 +1237,61 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       return;
     }
     setDetailApp(null);
+    setSelectedRefs((prev) => prev.filter((r) => r !== ref));
+    setBatchSelectedRefs((prev) => prev.filter((r) => r !== ref));
     await loadDashboard(token);
+  }
+
+  async function handleBulkDeleteApps(refs: string[], clearSelection: () => void) {
+    if (!token || refs.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য রেকর্ড মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: `${refs.length}টি আবেদন স্থায়ীভাবে মুছবেন?`,
+      text: 'নির্বাচিত আবেদনগুলো স্থায়ীভাবে মুছে যাবে। এই কাজটি আর ফিরিয়ে আনা যাবে না।',
+      showCancelButton: true,
+      confirmButtonText: `হ্যাঁ, ${refs.length}টি মুছুন`,
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+
+    const res = await fetch('/api/admin/applications/bulk-delete', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ refs }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      deletedCount?: number;
+      message?: string;
+    };
+    if (!res.ok) {
+      await Swal.fire({
+        icon: 'error',
+        title: 'মুছে ফেলা যায়নি',
+        text: json.message || 'নির্বাচিত আবেদনগুলো মুছে ফেলা যায়নি।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    clearSelection();
+    await loadDashboard(token);
+    await Swal.fire({
+      icon: 'success',
+      title: `${json.deletedCount || refs.length}টি আবেদন মুছে ফেলা হয়েছে`,
+      confirmButtonColor: '#0c3b2e',
+    });
   }
 
   // Batch CRUD handlers
@@ -2455,6 +2512,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     overview: 'ড্যাশবোর্ড ওভারভিউ',
     batches: activeBatch ? `ভর্তি ব্যাচ · ${activeBatch.title}` : 'ভর্তি ব্যাচ ও সময়সীমা',
     admissions: 'ভর্তি আবেদন ব্যবস্থাপনা',
+    student_users: 'স্টুডেন্ট অ্যাকাউন্ট ও ইউজার ব্যবস্থাপনা',
     admission_results: 'ভর্তি পরীক্ষার রেজাল্ট ও মেধাতালিকা শীট',
     attendance_sheets: 'অটোমেটিক হাজিরা শীট ও রিপোর্ট',
     bulk_docs: 'বাল্ক ডকুমেন্ট ডাউনলোড ও ব্যাচ প্রিন্ট (A4)',
@@ -2501,6 +2559,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 { id: 'overview', icon: 'bi-grid-1x2-fill', label: 'ওভারভিউ', count: 0 },
                 { id: 'batches', icon: 'bi-layers-fill', label: 'ভর্তি ব্যাচ ও ডেটা', count: openBatchesCount },
                 { id: 'admissions', icon: 'bi-people-fill', label: 'ভর্তি আবেদন', count: pendingCount },
+                { id: 'student_users', icon: 'bi-person-lines-fill', label: 'স্টুডেন্ট অ্যাকাউন্ট', count: studentUsersCount },
                 { id: 'admission_results', icon: 'bi-trophy-fill', label: 'ভর্তি পরীক্ষার রেজাল্ট শীট', count: admissionResults.length },
                 { id: 'attendance_sheets', icon: 'bi-file-earmark-check-fill', label: 'হাজিরা শীট জেনারেটর', count: 0 },
                 { id: 'bulk_docs', icon: 'bi-printer-fill', label: 'বাল্ক প্রিন্ট ও PDF', count: 0 },
@@ -3648,6 +3707,20 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                             >
                               বাতিল করুন
                             </button>
+                            {canAction('delete_records') && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleBulkDeleteApps(batchSelectedRefs, () =>
+                                    setBatchSelectedRefs([])
+                                  )
+                                }
+                                className="px-3 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer inline-flex items-center gap-1"
+                              >
+                                <i className="bi bi-trash3" aria-hidden="true"></i>
+                                <span>একসাথে মুছুন</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       )}
@@ -3740,6 +3813,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                     >
                                       PDF
                                     </a>
+                                    {canAction('delete_records') && (
+                                      <button
+                                        type="button"
+                                        onClick={() => void handleDeleteApp(a.ref)}
+                                        title={`${a.ref} মুছুন`}
+                                        aria-label={`${a.ref} আবেদন মুছুন`}
+                                        className="px-2.5 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer hover:bg-[#fee2e2]"
+                                      >
+                                        <i className="bi bi-trash3" aria-hidden="true"></i>
+                                      </button>
+                                    )}
                                   </td>
                                 </tr>
                               );
@@ -4010,6 +4094,18 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                             ব্যাচ অ্যাসাইন করুন
                           </button>
                         )}
+                        {canAction('delete_records') && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleBulkDeleteApps(selectedRefs, () => setSelectedRefs([]))
+                            }
+                            className="px-3 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <i className="bi bi-trash3" aria-hidden="true"></i>
+                            <span>একসাথে মুছুন</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -4113,6 +4209,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               >
                                 PDF
                               </a>
+                              {canAction('delete_records') && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteApp(app.ref)}
+                                  title={`${app.ref} মুছুন`}
+                                  aria-label={`${app.ref} আবেদন মুছুন`}
+                                  className="px-2.5 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer hover:bg-[#fee2e2]"
+                                >
+                                  <i className="bi bi-trash3" aria-hidden="true"></i>
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -4151,6 +4258,18 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                     </div>
                   )}
                 </section>
+              )}
+
+              {/* ---------------- STUDENT ACCOUNTS / USERS ---------------- */}
+              {section === 'student_users' && (
+                <AdminStudentUsersSection
+                  token={token}
+                  canDelete={canAction('delete_records')}
+                  onNavigate={onNavigate}
+                  onRefreshDashboard={() => void loadDashboard(token)}
+                  onCountChange={setStudentUsersCount}
+                  onDownloadCsv={guardedDownloadCsv}
+                />
               )}
 
               {/* ---------------- AUTOMATIC ATTENDANCE SHEET GENERATOR ---------------- */}
