@@ -1,5 +1,5 @@
 {
-  "name": "skillportal",
+  "name": "admission",
   "main": "./cloudflare/worker-proxy.js",
   "compatibility_date": "2026-12-20",
   "assets": {

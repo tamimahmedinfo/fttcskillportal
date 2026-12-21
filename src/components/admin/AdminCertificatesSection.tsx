@@ -2,6 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import Swal from 'sweetalert2';
 import { exportElementToA4Pdf } from '../../utils/pdfExport';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   ApplicationRecord,
   CertificateRecord,
@@ -47,12 +52,33 @@ export function AdminCertificatesSection({
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'সব' | CertificateStatus>('সব');
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   // Preview / PDF Modal
   const [previewCert, setPreviewCert] = useState<CertificateRecord | null>(null);
   const [previewQr, setPreviewQr] = useState('');
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const certDocRef = useRef<HTMLDivElement | null>(null);
+
+  const filteredCerts = useMemo(
+    () =>
+      certificates.filter((c) => {
+        const okStatus = statusFilter === 'সব' || c.status === statusFilter;
+        const q = search.trim().toLowerCase();
+        const okQ =
+          !q ||
+          c.certNo.toLowerCase().includes(q) ||
+          c.traineeRef.toLowerCase().includes(q) ||
+          c.traineeNameBn.toLowerCase().includes(q) ||
+          c.traineeNameEn.toLowerCase().includes(q) ||
+          c.courseName.toLowerCase().includes(q);
+        return okStatus && okQ;
+      }),
+    [certificates, statusFilter, search]
+  );
+
+  const visibleCertIds = useMemo(() => filteredCerts.map((c) => c.id), [filteredCerts]);
+  const certSelection = useBulkSelection(visibleCertIds);
 
   const eligibleTrainees = useMemo(
     () => applications.filter((a) => a.appStatus === 'নির্বাচিত'),
@@ -197,6 +223,25 @@ export function AdminCertificatesSection({
     await onRefresh();
   }
 
+  async function handleBulkDeleteCerts() {
+    if (certSelection.selectedCount === 0) return;
+    setBulkDeleting(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: certSelection.selectedIds,
+        labelBn: 'সনদপত্র',
+        getUrl: (id) => `/api/admin/certificates/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        certSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   async function handleDownloadCertPdf() {
     if (!certDocRef.current || !previewCert) return;
     setDownloadingPdf(true);
@@ -219,19 +264,6 @@ export function AdminCertificatesSection({
       setDownloadingPdf(false);
     }
   }
-
-  const filteredCerts = certificates.filter((c) => {
-    const okStatus = statusFilter === 'সব' || c.status === statusFilter;
-    const q = search.trim().toLowerCase();
-    const okQ =
-      !q ||
-      c.certNo.toLowerCase().includes(q) ||
-      c.traineeRef.toLowerCase().includes(q) ||
-      c.traineeNameBn.toLowerCase().includes(q) ||
-      c.traineeNameEn.toLowerCase().includes(q) ||
-      c.courseName.toLowerCase().includes(q);
-    return okStatus && okQ;
-  });
 
   const activeCount = certificates.filter((c) => c.status === 'সক্রিয়').length;
   const revokedCount = certificates.filter((c) => c.status !== 'সক্রিয়').length;
@@ -539,6 +571,18 @@ export function AdminCertificatesSection({
             </select>
           </div>
 
+          <BulkSelectBar
+            totalCount={filteredCerts.length}
+            selectedCount={certSelection.selectedCount}
+            allSelected={certSelection.allSelected}
+            onToggleAll={certSelection.toggleAll}
+            onClear={certSelection.clear}
+            onDeleteSelected={() => void handleBulkDeleteCerts()}
+            deleting={bulkDeleting}
+            labelBn="সনদপত্র"
+            compact
+          />
+
           {filteredCerts.length === 0 ? (
             <div className="py-10 text-center border border-dashed border-[var(--line)] rounded-xl text-xs text-[var(--muted)]">
               কোনো সনদপত্র পাওয়া যায়নি।
@@ -548,21 +592,32 @@ export function AdminCertificatesSection({
               {filteredCerts.map((c) => (
                 <div
                   key={c.id}
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className={`py-3.5 px-2 -mx-2 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    certSelection.selectedSet.has(c.id) ? 'bg-[#fff5f4]' : ''
+                  }`}
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-xs font-extrabold text-[var(--green-700)] tabular-nums">
-                      {c.certNo} · রোল: {c.traineeRef} · ইস্যু: {c.issueDate}
-                    </p>
-                    <p className="font-bold text-sm text-[var(--ink)]">
-                      {c.traineeNameBn}{' '}
-                      <span className="text-xs font-semibold text-[var(--muted)]">
-                        ({c.traineeNameEn})
-                      </span>
-                    </p>
-                    <p className="text-xs text-[var(--muted)]">
-                      {c.courseName} · {c.level} · ফলাফল: <strong>{c.grade}</strong>
-                    </p>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      aria-label={`${c.certNo} নির্বাচন`}
+                      checked={certSelection.selectedSet.has(c.id)}
+                      onChange={() => certSelection.toggleOne(c.id)}
+                      className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs font-extrabold text-[var(--green-700)] tabular-nums">
+                        {c.certNo} · রোল: {c.traineeRef} · ইস্যু: {c.issueDate}
+                      </p>
+                      <p className="font-bold text-sm text-[var(--ink)]">
+                        {c.traineeNameBn}{' '}
+                        <span className="text-xs font-semibold text-[var(--muted)]">
+                          ({c.traineeNameEn})
+                        </span>
+                      </p>
+                      <p className="text-xs text-[var(--muted)]">
+                        {c.courseName} · {c.level} · ফলাফল: <strong>{c.grade}</strong>
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 shrink-0">

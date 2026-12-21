@@ -7,6 +7,7 @@ import {
   MAX_MAIL_ATTACHMENT_BYTES,
 } from '../data/internalMail';
 import { getSafeInitials } from '../utils/bengaliText';
+import { PortalLoader } from './PortalLoader';
 import { PushNotificationBanner } from './PushNotificationBanner';
 import type {
   InternalMailDirectoryEntry,
@@ -906,7 +907,7 @@ export function InternalMailClient({
               } card-box p-0 overflow-hidden min-w-0 max-w-full`}
             >
               {loading ? (
-                <div className="p-8 text-center text-xs text-[var(--muted)]">বার্তা লোড হচ্ছে...</div>
+                <PortalLoader mode="inline" label="বার্তা লোড হচ্ছে..." />
               ) : items.length === 0 ? (
                 <div className="p-10 text-center space-y-2">
                   <i
@@ -1146,7 +1147,7 @@ export function InternalMailClient({
                 </div>
 
                 {loadingThread ? (
-                  <p className="text-xs text-[var(--muted)] py-6 text-center">কথোপকথন লোড হচ্ছে...</p>
+                  <PortalLoader mode="inline" label="কথোপকথন লোড হচ্ছে..." />
                 ) : (
                   <div className="space-y-4">
                     {(threadMessages.length > 0 ? threadMessages : [activeItem]).map((msg) => (

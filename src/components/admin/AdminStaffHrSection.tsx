@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type { FacultyMember, StaffAttendanceRecord, StaffSalaryRecord } from '../../types';
 
 interface AdminStaffHrSectionProps {
@@ -20,6 +25,10 @@ export function AdminStaffHrSection({ token, faculty }: AdminStaffHrSectionProps
   const [salBonus, setSalBonus] = useState(0);
   const [salDeduct, setSalDeduct] = useState(0);
   const [salStatus, setSalStatus] = useState<'পরিশোধিত' | 'বকেয়া'>('পরিশোধিত');
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const visibleSalaryIds = useMemo(() => salaries.map((s) => s.id), [salaries]);
+  const salarySelection = useBulkSelection(visibleSalaryIds);
 
   const loadAll = useCallback(async () => {
     const [r1, r2] = await Promise.all([
@@ -76,12 +85,40 @@ export function AdminStaffHrSection({ token, faculty }: AdminStaffHrSectionProps
   }
 
   async function deleteSalary(id: string) {
-    const res = await fetch(`/api/admin/staff-salaries/${id}`, {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'বেতন রেকর্ড মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/staff-salaries/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
     const json = (await res.json()) as { salaries?: StaffSalaryRecord[] };
     if (res.ok && json.salaries) setSalaries(json.salaries);
+  }
+
+  async function handleBulkDeleteSalaries() {
+    if (salarySelection.selectedCount === 0) return;
+    setBulkDeleting(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: salarySelection.selectedIds,
+        labelBn: 'বেতন রেকর্ড',
+        getUrl: (id) => `/api/admin/staff-salaries/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        salarySelection.clear();
+        await loadAll();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
   }
 
   return (
@@ -184,13 +221,33 @@ export function AdminStaffHrSection({ token, faculty }: AdminStaffHrSectionProps
             </button>
           </form>
 
-          <div className="card-box overflow-x-auto">
+          <div className="card-box space-y-3 overflow-x-auto">
+            <BulkSelectBar
+              totalCount={salaries.length}
+              selectedCount={salarySelection.selectedCount}
+              allSelected={salarySelection.allSelected}
+              onToggleAll={salarySelection.toggleAll}
+              onClear={salarySelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteSalaries()}
+              deleting={bulkDeleting}
+              labelBn="বেতন রেকর্ড"
+              compact
+            />
             {salaries.length === 0 ? (
               <p className="text-xs text-[var(--muted)] py-6 text-center">কোনো বেতন রেকর্ড নেই।</p>
             ) : (
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                    <th className="py-2 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সব বেতন রেকর্ড নির্বাচন"
+                        checked={salarySelection.allSelected}
+                        onChange={salarySelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2 pr-3">মাস</th>
                     <th className="py-2 px-3">নাম ও পদবি</th>
                     <th className="py-2 px-3">মূল / বোনাস / কর্তন</th>
@@ -201,7 +258,16 @@ export function AdminStaffHrSection({ token, faculty }: AdminStaffHrSectionProps
                 </thead>
                 <tbody className="divide-y divide-[#eef1ec]">
                   {salaries.map((s) => (
-                    <tr key={s.id}>
+                    <tr key={s.id} className={salarySelection.selectedSet.has(s.id) ? 'bg-[#fff5f4]' : ''}>
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`${s.staffNameBn} (${s.month}) নির্বাচন`}
+                          checked={salarySelection.selectedSet.has(s.id)}
+                          onChange={() => salarySelection.toggleOne(s.id)}
+                          className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                        />
+                      </td>
                       <td className="py-2.5 pr-3 tabular-nums font-bold">{s.month}</td>
                       <td className="py-2.5 px-3 font-semibold">{s.staffNameBn} ({s.designation})</td>
                       <td className="py-2.5 px-3 tabular-nums">৳{s.basicSalary} / +৳{s.bonus} / -৳{s.deduction}</td>

@@ -1,6 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { OfficialJobCircularView } from '../OfficialJobCircularView';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type { JobCircularPosition, JobCircularRecord } from '../../types';
 
 interface AdminJobCircularsSectionProps {
@@ -83,6 +88,10 @@ export function AdminJobCircularsSection({
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const visibleCircularIds = useMemo(() => jobCirculars.map((c) => c.id), [jobCirculars]);
+  const circularSelection = useBulkSelection(visibleCircularIds);
 
   function resetBuilder() {
     setEditingId(null);
@@ -343,7 +352,25 @@ export function AdminJobCircularsSection({
     });
     await onRefresh();
   }
-
+  async function handleBulkDeleteCirculars() {
+    if (circularSelection.selectedCount === 0) return;
+    setBulkDeleting(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: circularSelection.selectedIds,
+        labelBn: 'জব সার্কুলার',
+        getUrl: (id) => `/api/admin/job-circulars/${encodeURIComponent(id)}?removeJobs=1`,
+        warningText: 'নির্বাচিত সার্কুলারগুলোর সাথে যুক্ত সকল জব পোস্টও স্থায়ীভাবে মুছে যাবে।',
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        circularSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
   return (
     <section className="card-box space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -767,6 +794,18 @@ export function AdminJobCircularsSection({
         </form>
       )}
 
+      <BulkSelectBar
+        totalCount={jobCirculars.length}
+        selectedCount={circularSelection.selectedCount}
+        allSelected={circularSelection.allSelected}
+        onToggleAll={circularSelection.toggleAll}
+        onClear={circularSelection.clear}
+        onDeleteSelected={() => void handleBulkDeleteCirculars()}
+        deleting={bulkDeleting}
+        labelBn="জব সার্কুলার"
+        compact
+      />
+
       {/* Existing Official Circulars List */}
       {jobCirculars.length === 0 ? (
         <p className="text-xs text-[var(--muted)] py-3">
@@ -782,9 +821,19 @@ export function AdminJobCircularsSection({
             return (
               <div
                 key={circ.id}
-                className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                className={`py-3.5 px-2 -mx-2 rounded-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                  circularSelection.selectedSet.has(circ.id) ? 'bg-[#fff5f4]' : ''
+                }`}
               >
-                <div className="space-y-1 min-w-0">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`${circ.title} নির্বাচন`}
+                    checked={circularSelection.selectedSet.has(circ.id)}
+                    onChange={() => circularSelection.toggleOne(circ.id)}
+                    className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                  />
+                  <div className="space-y-1 min-w-0">
                   <p className="text-xs font-bold text-[var(--green-700)] tabular-nums">
                     স্মারক: {circ.memoNo} · প্রকাশ: {circ.publishDateBn} · শেষ তারিখ:{' '}
                     {circ.deadlineBn || circ.deadline}
@@ -795,6 +844,7 @@ export function AdminJobCircularsSection({
                     {circ.issuingOffice} ({circ.officeAddress}) · {circ.positions.length}টি ক্যাটাগরিতে{' '}
                     <strong>{totalVac}টি</strong> শূন্য পদ
                   </p>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">

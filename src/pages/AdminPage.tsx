@@ -21,12 +21,18 @@ import { AdminStudentUsersSection } from '../components/admin/AdminStudentUsersS
 import { AdminSystemToolsSection } from '../components/admin/AdminSystemToolsSection';
 import { AdminFirebaseBackendSection } from '../components/admin/AdminFirebaseBackendSection';
 import { AdminTicketsSection } from '../components/admin/AdminTicketsSection';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from '../components/admin/BulkSelectBar';
 import { CourseEnrollmentTrendsChart } from '../components/admin/CourseEnrollmentTrendsChart';
 import { PaymentReconciliationWidget } from '../components/admin/PaymentReconciliationWidget';
 import { BulkDocumentsPanel } from '../components/BulkDocumentsPanel';
 import { InternalMailClient } from '../components/InternalMailClient';
 import { JobApplicationDocumentView } from '../components/JobApplicationDocumentView';
 import { PdfTemplateSelectorBar } from '../components/PdfTemplateSelectorBar';
+import { PortalLoader } from '../components/PortalLoader';
 import { SignatureInput } from '../components/SignatureInput';
 import { SHEET_COLGROUPS } from '../data/bulkDocuments';
 import { DEFAULT_SITE_SETTINGS } from '../data/defaultSettings';
@@ -547,6 +553,19 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     () => batches.find((b) => b.id === activeBatchId) || null,
     [batches, activeBatchId]
   );
+
+  const [bulkDeletingKey, setBulkDeletingKey] = useState<string | null>(null);
+  const batchIds = useMemo(() => batches.map((b) => b.id), [batches]);
+  const courseIds = useMemo(() => courses.map((c) => c.id), [courses]);
+  const noticeIds = useMemo(() => notices.map((n) => n.id), [notices]);
+  const jobIds = useMemo(() => jobs.map((j) => j.id), [jobs]);
+  const employerReqIds = useMemo(() => employerRequests.map((er) => er.id), [employerRequests]);
+
+  const batchSelection = useBulkSelection(batchIds);
+  const courseSelection = useBulkSelection(courseIds);
+  const noticeSelection = useBulkSelection(noticeIds);
+  const jobSelection = useBulkSelection(jobIds);
+  const employerReqSelection = useBulkSelection(employerReqIds);
 
   // Sync workspace edit fields & roll call present refs when activeBatch or attDate changes
   useEffect(() => {
@@ -1427,6 +1446,38 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     await loadDashboard(token);
   }
 
+  async function handleBulkDeleteBatches() {
+    if (!token || batchSelection.selectedIds.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য ব্যাচ মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    setBulkDeletingKey('batches');
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: batchSelection.selectedIds,
+        labelBn: 'ব্যাচ',
+        getUrl: (id) => `/api/admin/batches/${encodeURIComponent(id)}`,
+        warningText: 'নির্বাচিত ব্যাচগুলো তালিকা থেকে মুছে যাবে (আবেদনসমূহ সংরক্ষিত থাকবে)।',
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        if (activeBatchId && batchSelection.selectedSet.has(activeBatchId)) {
+          setActiveBatchId(null);
+        }
+        batchSelection.clear();
+        await loadDashboard(token);
+      }
+    } finally {
+      setBulkDeletingKey(null);
+    }
+  }
+
   async function handlePublishBatchNotice(batch: AdmissionBatch) {
     if (!token) return;
     const noticeMsg = `${batch.courseName} (${batch.title}) ব্যাচে অনলাইনে আবেদনের শেষ তারিখ ${batch.applicationDeadline}। সম্ভাব্য ভর্তি পরীক্ষা: ${batch.examDate} (${batch.examTime}), স্থান: ${batch.examVenue}।`;
@@ -1605,6 +1656,38 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     await loadDashboard(token);
   }
 
+  async function handleBulkDeleteCourses() {
+    if (!token || courseSelection.selectedIds.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য কোর্স মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    setBulkDeletingKey('courses');
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: courseSelection.selectedIds,
+        labelBn: 'কোর্স / ট্রেড',
+        getUrl: (id) => `/api/admin/courses/${encodeURIComponent(id)}`,
+        warningText: 'নির্বাচিত কোর্সগুলো তালিকা থেকে মুছে যাবে (পূর্ববর্তী আবেদনসমূহ সংরক্ষিত থাকবে)।',
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        if (editingCourse && courseSelection.selectedSet.has(editingCourse.id)) {
+          setEditingCourse(null);
+        }
+        courseSelection.clear();
+        await loadDashboard(token);
+      }
+    } finally {
+      setBulkDeletingKey(null);
+    }
+  }
+
   async function handleSaveSiteSettings(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!token) return;
@@ -1675,6 +1758,16 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       });
       return;
     }
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'নোটিশটি মুছে ফেলবেন?',
+      text: 'নোটিশটি হোম পোর্টাল থেকে স্থায়ীভাবে মুছে যাবে।',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
     const res = await fetch(`/api/admin/notices/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
@@ -1685,6 +1778,34 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       return;
     }
     await loadDashboard(token);
+  }
+
+  async function handleBulkDeleteNotices() {
+    if (!token || noticeSelection.selectedIds.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য নোটিশ মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    setBulkDeletingKey('notices');
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: noticeSelection.selectedIds,
+        labelBn: 'নোটিশ',
+        getUrl: (id) => `/api/admin/notices/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        noticeSelection.clear();
+        await loadDashboard(token);
+      }
+    } finally {
+      setBulkDeletingKey(null);
+    }
   }
 
   async function submitNewJob(publishActive: boolean) {
@@ -1774,11 +1895,66 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   async function handleDeleteJob(id: string) {
     if (!token) return;
-    await fetch(`/api/admin/jobs/${encodeURIComponent(id)}`, {
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য জব সার্কুলার মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'জব সার্কুলারটি মুছে ফেলবেন?',
+      text: 'সার্কুলারটি স্থায়ীভাবে তালিকা থেকে মুছে যাবে।',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/jobs/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { message?: string };
+      await Swal.fire({ icon: 'error', title: 'মুছে ফেলা যায়নি', text: err.message || 'অনুমতি নেই।', confirmButtonColor: '#0c3b2e' });
+      return;
+    }
     await loadDashboard(token);
+  }
+
+  async function handleBulkDeleteJobs() {
+    if (!token || jobSelection.selectedIds.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য জব সার্কুলার মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    setBulkDeletingKey('jobs');
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: jobSelection.selectedIds,
+        labelBn: 'জব সার্কুলার',
+        getUrl: (id) => `/api/admin/jobs/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        if (editingJob && jobSelection.selectedSet.has(editingJob.id)) {
+          setEditingJob(null);
+        }
+        jobSelection.clear();
+        await loadDashboard(token);
+      }
+    } finally {
+      setBulkDeletingKey(null);
+    }
   }
 
   async function handleJobAppStatus(id: string, status: JobApplication['status']) {
@@ -1868,6 +2044,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   async function handleDeleteJobApp(id: string) {
     if (!token) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য জব আবেদন মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
     const confirm = await Swal.fire({
       icon: 'warning',
       title: 'জব আবেদনটি মুছে ফেলবেন?',
@@ -1878,13 +2063,51 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       confirmButtonColor: '#b42318',
     });
     if (!confirm.isConfirmed) return;
-    await fetch(`/api/admin/job-applications/${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/admin/job-applications/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { message?: string };
+      await Swal.fire({ icon: 'error', title: 'মুছে ফেলা যায়নি', text: err.message || 'অনুমতি নেই।', confirmButtonColor: '#0c3b2e' });
+      return;
+    }
     if (detailJobApp?.id === id) setDetailJobApp(null);
     setSelectedJobAppIds((prev) => prev.filter((item) => item !== id));
     await loadDashboard(token);
+  }
+
+  async function handleBulkDeleteJobApps() {
+    if (!token || selectedJobAppIds.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য জব আবেদন মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const deletingIds = [...selectedJobAppIds];
+    setBulkDeletingKey('jobApps');
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: deletingIds,
+        labelBn: 'জব আবেদন',
+        getUrl: (id) => `/api/admin/job-applications/${encodeURIComponent(id)}`,
+        warningText: 'নির্বাচিত আবেদন ও সংযুক্ত ডকুমেন্ট স্থায়ীভাবে মুছে যাবে।',
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        if (detailJobApp && deletingIds.includes(detailJobApp.id)) {
+          setDetailJobApp(null);
+        }
+        setSelectedJobAppIds([]);
+        await loadDashboard(token);
+      }
+    } finally {
+      setBulkDeletingKey(null);
+    }
   }
 
   async function handleApproveEmployerReq(reqItem: EmployerJobRequest) {
@@ -1909,6 +2132,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   async function handleRejectEmployerReq(id: string) {
     if (!token) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য অনুরোধ বাতিল বা মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
     const confirm = await Swal.fire({
       icon: 'warning',
       title: 'অনুরোধ বাতিল করবেন?',
@@ -1919,11 +2151,44 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       confirmButtonColor: '#b42318',
     });
     if (!confirm.isConfirmed) return;
-    await fetch(`/api/admin/employer-requests/${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/admin/employer-requests/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { message?: string };
+      await Swal.fire({ icon: 'error', title: 'বাতিল করা যায়নি', text: err.message || 'অনুমতি নেই।', confirmButtonColor: '#0c3b2e' });
+      return;
+    }
     await loadDashboard(token);
+  }
+
+  async function handleBulkDeleteEmployerReqs() {
+    if (!token || employerReqSelection.selectedIds.length === 0) return;
+    if (!canAction('delete_records')) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'অনুমতি সীমাবদ্ধ',
+        text: `আপনার রোল (${getRoleLabelBn(currentRole)}) এর জন্য অনুরোধ মুছে ফেলার অনুমতি নেই।`,
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    setBulkDeletingKey('employerReqs');
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: employerReqSelection.selectedIds,
+        labelBn: 'নিয়োগদাতার অনুরোধ',
+        getUrl: (id) => `/api/admin/employer-requests/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        employerReqSelection.clear();
+        await loadDashboard(token);
+      }
+    } finally {
+      setBulkDeletingKey(null);
+    }
   }
 
   async function handleDownloadAttendancePdf() {
@@ -2742,8 +3007,14 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
         <main className="p-3 sm:p-6 space-y-5 max-w-[1400px] w-full mx-auto">
           {loadingData && !data ? (
-            <div className="card-box text-center py-12 text-sm text-[var(--muted)]">
-              ড্যাশবোর্ড তথ্য লোড হচ্ছে...
+            <div className="card-box">
+              <PortalLoader
+                mode="section"
+                label="ড্যাশবোর্ড তথ্য লোড হচ্ছে..."
+                subtitle="অনুগ্রহ করে একটু অপেক্ষা করুন"
+                emblemUrl={settings.faviconUrl || settings.govtSealUrl}
+                instituteName={settings.instituteNameBn}
+              />
             </div>
           ) : effectivePermissions.sections.length === 0 ? (
             <div className="card-box text-center py-14 space-y-3">
@@ -3249,6 +3520,19 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         ব্যাচের ভেতরের সব ডেটা, দৈনিক হাজিরা এবং সময়সীমা এখান থেকে নিয়ন্ত্রণ করুন
                       </p>
                     </div>
+                    {canAction('delete_records') && (
+                      <BulkSelectBar
+                        totalCount={batches.length}
+                        selectedCount={batchSelection.selectedCount}
+                        allSelected={batchSelection.allSelected}
+                        onToggleAll={batchSelection.toggleAll}
+                        onClear={batchSelection.clear}
+                        onDeleteSelected={() => void handleBulkDeleteBatches()}
+                        deleting={bulkDeletingKey === 'batches'}
+                        labelBn="ব্যাচ"
+                        compact
+                      />
+                    )}
                     <div className="space-y-3">
                       {batches.map((b) => {
                         const bApps = apps.filter((a) => matchesBatch(a, b));
@@ -3257,15 +3541,30 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         return (
                           <div
                             key={b.id}
-                            className="border border-[var(--line)] rounded-xl p-4 bg-[#fafbf9] space-y-3"
+                            className={`border rounded-xl p-4 space-y-3 ${
+                              batchSelection.selectedSet.has(b.id)
+                                ? 'border-[#f4c3bd] bg-[#fffaf9]'
+                                : 'border-[var(--line)] bg-[#fafbf9]'
+                            }`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                              <div>
-                                <p className="text-xs font-extrabold text-[var(--green-700)] tabular-nums">
-                                  {b.batchCode} · {b.level} · {b.cycleNo || 'Cycle'}
-                                </p>
-                                <h3 className="font-extrabold text-base text-[var(--ink)]">{b.title}</h3>
-                                <p className="text-xs font-semibold text-[var(--muted)]">{b.courseName}</p>
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                {canAction('delete_records') && (
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`${b.title} নির্বাচন করুন`}
+                                    checked={batchSelection.selectedSet.has(b.id)}
+                                    onChange={() => batchSelection.toggleOne(b.id)}
+                                    className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <p className="text-xs font-extrabold text-[var(--green-700)] tabular-nums">
+                                    {b.batchCode} · {b.level} · {b.cycleNo || 'Cycle'}
+                                  </p>
+                                  <h3 className="font-extrabold text-base text-[var(--ink)]">{b.title}</h3>
+                                  <p className="text-xs font-semibold text-[var(--muted)]">{b.courseName}</p>
+                                </div>
                               </div>
                               <select
                                 aria-label={`${b.title} স্ট্যাটাস`}
@@ -3339,13 +3638,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               >
                                 নোটিশ প্রকাশ
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteBatch(b)}
-                                className="px-2.5 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer ml-auto"
-                              >
-                                মুছুন
-                              </button>
+                              {canAction('delete_records') && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteBatch(b)}
+                                  className="px-2.5 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer ml-auto"
+                                >
+                                  মুছুন
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -4909,54 +5210,85 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                       </button>
                     </form>
 
-                    <div className="pt-3 border-t border-[var(--line)] divide-y divide-[#eef1ec]">
-                      {courses.map((c) => (
-                        <div key={c.id} className="py-3 flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {c.imageUrl && (
-                              <img
-                                src={c.imageUrl}
-                                alt={c.titleBn}
-                                className="w-12 h-10 rounded-lg object-cover border border-[var(--line)] shrink-0"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <p className="font-bold text-sm text-[var(--ink)] truncate">{c.titleBn}</p>
-                              <p className="text-xs text-[var(--muted)] tabular-nums truncate">
-                                কোড: {c.codePrefix} · মেয়াদ: {c.duration} · আসন: {c.seats} · বয়স:{' '}
-                                {c.minAge}–{c.maxAge}
-                              </p>
+                    <div className="pt-3 border-t border-[var(--line)] space-y-2">
+                      {canAction('delete_records') && (
+                        <BulkSelectBar
+                          totalCount={courses.length}
+                          selectedCount={courseSelection.selectedCount}
+                          allSelected={courseSelection.allSelected}
+                          onToggleAll={courseSelection.toggleAll}
+                          onClear={courseSelection.clear}
+                          onDeleteSelected={() => void handleBulkDeleteCourses()}
+                          deleting={bulkDeletingKey === 'courses'}
+                          labelBn="কোর্স"
+                          compact
+                        />
+                      )}
+                      <div className="divide-y divide-[#eef1ec]">
+                        {courses.map((c) => (
+                          <div
+                            key={c.id}
+                            className={`py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-2 rounded-lg ${
+                              courseSelection.selectedSet.has(c.id) ? 'bg-[#fff5f4]' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {canAction('delete_records') && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${c.titleBn} নির্বাচন করুন`}
+                                  checked={courseSelection.selectedSet.has(c.id)}
+                                  onChange={() => courseSelection.toggleOne(c.id)}
+                                  className="w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                                />
+                              )}
+                              {c.imageUrl && (
+                                <img
+                                  src={c.imageUrl}
+                                  alt={c.titleBn}
+                                  className="w-12 h-10 rounded-lg object-cover border border-[var(--line)] shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-bold text-sm text-[var(--ink)] truncate">{c.titleBn}</p>
+                                <p className="text-xs text-[var(--muted)] tabular-nums truncate">
+                                  কোড: {c.codePrefix} · মেয়াদ: {c.duration} · আসন: {c.seats} · বয়স:{' '}
+                                  {c.minAge}–{c.maxAge}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setEditingCourse(c)}
+                                className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-white text-xs font-bold cursor-pointer"
+                              >
+                                সম্পাদনা
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleCourse(c)}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
+                                  c.active
+                                    ? 'bg-[var(--ok-bg)] text-[var(--ok)] border-[#b6dfc7]'
+                                    : 'bg-[var(--paper)] text-[var(--muted)] border-[var(--line)]'
+                                }`}
+                              >
+                                {c.active ? 'সক্রিয়' : 'বন্ধ'}
+                              </button>
+                              {canAction('delete_records') && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteCourse(c)}
+                                  className="px-2 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
+                                >
+                                  মুছুন
+                                </button>
+                              )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => setEditingCourse(c)}
-                              className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-white text-xs font-bold cursor-pointer"
-                            >
-                              সম্পাদনা
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleCourse(c)}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                                c.active
-                                  ? 'bg-[var(--ok-bg)] text-[var(--ok)] border-[#b6dfc7]'
-                                  : 'bg-[var(--paper)] text-[var(--muted)] border-[var(--line)]'
-                              }`}
-                            >
-                              {c.active ? 'সক্রিয়' : 'বন্ধ'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleDeleteCourse(c)}
-                              className="px-2 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
-                            >
-                              মুছুন
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   </section>
 
@@ -4980,23 +5312,56 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                       </button>
                     </form>
 
-                    <div className="pt-3 border-t border-[var(--line)] divide-y divide-[#eef1ec]">
-                      {notices.map((n) => (
-                        <div key={n.id} className="py-2.5 flex items-start justify-between gap-3">
-                          <div className="text-sm">
-                            <p className="text-[var(--ink)]">{n.text}</p>
-                            <p className="text-xs text-[var(--muted)] mt-0.5">{n.createdAt}</p>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label="নোটিশ মুছুন"
-                            onClick={() => void handleDeleteNotice(n.id)}
-                            className="px-2.5 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer shrink-0"
+                    <div className="pt-3 border-t border-[var(--line)] space-y-2">
+                      {canAction('delete_records') && (
+                        <BulkSelectBar
+                          totalCount={notices.length}
+                          selectedCount={noticeSelection.selectedCount}
+                          allSelected={noticeSelection.allSelected}
+                          onToggleAll={noticeSelection.toggleAll}
+                          onClear={noticeSelection.clear}
+                          onDeleteSelected={() => void handleBulkDeleteNotices()}
+                          deleting={bulkDeletingKey === 'notices'}
+                          labelBn="নোটিশ"
+                          compact
+                        />
+                      )}
+                      <div className="divide-y divide-[#eef1ec]">
+                        {notices.map((n) => (
+                          <div
+                            key={n.id}
+                            className={`py-2.5 px-2 rounded-lg flex items-start justify-between gap-3 ${
+                              noticeSelection.selectedSet.has(n.id) ? 'bg-[#fff5f4]' : ''
+                            }`}
                           >
-                            মুছুন
-                          </button>
-                        </div>
-                      ))}
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              {canAction('delete_records') && (
+                                <input
+                                  type="checkbox"
+                                  aria-label="নোটিশ নির্বাচন করুন"
+                                  checked={noticeSelection.selectedSet.has(n.id)}
+                                  onChange={() => noticeSelection.toggleOne(n.id)}
+                                  className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                                />
+                              )}
+                              <div className="text-sm min-w-0">
+                                <p className="text-[var(--ink)]">{n.text}</p>
+                                <p className="text-xs text-[var(--muted)] mt-0.5">{n.createdAt}</p>
+                              </div>
+                            </div>
+                            {canAction('delete_records') && (
+                              <button
+                                type="button"
+                                aria-label="নোটিশ মুছুন"
+                                onClick={() => void handleDeleteNotice(n.id)}
+                                className="px-2.5 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer shrink-0"
+                              >
+                                মুছুন
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </section>
                 </div>
@@ -5030,46 +5395,76 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         বর্তমানে কোনো অপেক্ষমাণ নিয়োগদাতার অনুরোধ নেই।
                       </p>
                     ) : (
-                      <div className="divide-y divide-[#eef1ec]">
-                        {employerRequests.map((er) => (
-                          <div
-                            key={er.id}
-                            className="py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
-                          >
-                            <div className="space-y-1 min-w-0">
-                              <p className="font-extrabold text-sm text-[var(--ink)]">{er.title}</p>
-                              <p className="text-xs font-semibold text-[var(--green-900)]">
-                                {er.company} · {er.location} · পদ: {er.vacancies}টি · {er.salary}
-                              </p>
-                              <p className="text-xs text-[var(--muted)] tabular-nums">
-                                যোগাযোগ: {er.contactPerson} ({er.contactMobile}
-                                {er.contactEmail ? ` · ${er.contactEmail}` : ''}) · ট্রেড:{' '}
-                                {er.requiredCourse}
-                              </p>
-                              {er.description && (
-                                <p className="text-xs text-[#4b584f] leading-relaxed">
-                                  {er.description}
-                                </p>
-                              )}
+                      <div className="space-y-2.5">
+                        {canAction('delete_records') && (
+                          <BulkSelectBar
+                            totalCount={employerRequests.length}
+                            selectedCount={employerReqSelection.selectedCount}
+                            allSelected={employerReqSelection.allSelected}
+                            onToggleAll={employerReqSelection.toggleAll}
+                            onClear={employerReqSelection.clear}
+                            onDeleteSelected={() => void handleBulkDeleteEmployerReqs()}
+                            deleting={bulkDeletingKey === 'employerReqs'}
+                            labelBn="অনুরোধ"
+                            compact
+                          />
+                        )}
+                        <div className="divide-y divide-[#eef1ec]">
+                          {employerRequests.map((er) => (
+                            <div
+                              key={er.id}
+                              className={`py-3.5 px-2 rounded-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                                employerReqSelection.selectedSet.has(er.id) ? 'bg-[#fff5f4]' : ''
+                              }`}
+                            >
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                {canAction('delete_records') && (
+                                  <input
+                                    type="checkbox"
+                                    aria-label={`${er.title} নির্বাচন করুন`}
+                                    checked={employerReqSelection.selectedSet.has(er.id)}
+                                    onChange={() => employerReqSelection.toggleOne(er.id)}
+                                    className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                                  />
+                                )}
+                                <div className="space-y-1 min-w-0">
+                                  <p className="font-extrabold text-sm text-[var(--ink)]">{er.title}</p>
+                                  <p className="text-xs font-semibold text-[var(--green-900)]">
+                                    {er.company} · {er.location} · পদ: {er.vacancies}টি · {er.salary}
+                                  </p>
+                                  <p className="text-xs text-[var(--muted)] tabular-nums">
+                                    যোগাযোগ: {er.contactPerson} ({er.contactMobile}
+                                    {er.contactEmail ? ` · ${er.contactEmail}` : ''}) · ট্রেড:{' '}
+                                    {er.requiredCourse}
+                                  </p>
+                                  {er.description && (
+                                    <p className="text-xs text-[#4b584f] leading-relaxed">
+                                      {er.description}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApproveEmployerReq(er)}
+                                  className="px-3.5 py-2 rounded-lg bg-[var(--green-900)] text-white text-xs font-bold border-0 cursor-pointer whitespace-nowrap"
+                                >
+                                  অনুমোদন ও প্রকাশ করুন
+                                </button>
+                                {canAction('delete_records') && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRejectEmployerReq(er.id)}
+                                    className="px-3 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer whitespace-nowrap"
+                                  >
+                                    বাতিল করুন
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => void handleApproveEmployerReq(er)}
-                                className="px-3.5 py-2 rounded-lg bg-[var(--green-900)] text-white text-xs font-bold border-0 cursor-pointer whitespace-nowrap"
-                              >
-                                অনুমোদন ও প্রকাশ করুন
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleRejectEmployerReq(er.id)}
-                                className="px-3 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer whitespace-nowrap"
-                              >
-                                বাতিল করুন
-                              </button>
-                            </div>
-                          </div>
-                        ))}
+                          ))}
+                        </div>
                       </div>
                     )}
                   </section>
@@ -5264,17 +5659,43 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
                     <section className="lg:col-span-7 card-box space-y-4">
                       <h2 className="card-heading">সকল জব সার্কুলার ({jobs.length})</h2>
+                      {canAction('delete_records') && (
+                        <BulkSelectBar
+                          totalCount={jobs.length}
+                          selectedCount={jobSelection.selectedCount}
+                          allSelected={jobSelection.allSelected}
+                          onToggleAll={jobSelection.toggleAll}
+                          onClear={jobSelection.clear}
+                          onDeleteSelected={() => void handleBulkDeleteJobs()}
+                          deleting={bulkDeletingKey === 'jobs'}
+                          labelBn="জব সার্কুলার"
+                          compact
+                        />
+                      )}
                       <div className="divide-y divide-[#eef1ec]">
                         {jobs.map((j) => (
                           <div
                             key={j.id}
-                            className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            className={`py-3 px-2 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                              jobSelection.selectedSet.has(j.id) ? 'bg-[#fff5f4]' : ''
+                            }`}
                           >
-                            <div className="min-w-0">
-                              <p className="font-bold text-sm text-[var(--ink)]">{j.title}</p>
-                              <p className="text-xs text-[var(--muted)] tabular-nums">
-                                {j.company} · {j.location} · পদ: {j.vacancies}টি · শেষ তারিখ: {j.deadline}
-                              </p>
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              {canAction('delete_records') && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${j.title} নির্বাচন করুন`}
+                                  checked={jobSelection.selectedSet.has(j.id)}
+                                  onChange={() => jobSelection.toggleOne(j.id)}
+                                  className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <p className="font-bold text-sm text-[var(--ink)]">{j.title}</p>
+                                <p className="text-xs text-[var(--muted)] tabular-nums">
+                                  {j.company} · {j.location} · পদ: {j.vacancies}টি · শেষ তারিখ: {j.deadline}
+                                </p>
+                              </div>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
@@ -5295,13 +5716,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               >
                                 {j.active ? 'প্রকাশিত' : 'ড্রাফট/বন্ধ'}
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteJob(j.id)}
-                                className="px-2.5 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
-                              >
-                                মুছুন
-                              </button>
+                              {canAction('delete_records') && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteJob(j.id)}
+                                  className="px-2.5 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
+                                >
+                                  মুছুন
+                                </button>
+                              )}
                             </div>
                           </div>
                         ))}
@@ -5356,6 +5779,32 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         </button>
                       </div>
                     </div>
+
+                    {canAction('delete_records') && (
+                      <BulkSelectBar
+                        totalCount={filteredJobApps.length}
+                        selectedCount={selectedJobAppIds.filter((id) =>
+                          filteredJobApps.some((item) => item.id === id)
+                        ).length}
+                        allSelected={
+                          filteredJobApps.length > 0 &&
+                          filteredJobApps.every((item) => selectedJobAppIds.includes(item.id))
+                        }
+                        onToggleAll={() =>
+                          setSelectedJobAppIds(
+                            filteredJobApps.length > 0 &&
+                              filteredJobApps.every((item) => selectedJobAppIds.includes(item.id))
+                              ? []
+                              : filteredJobApps.map((item) => item.id)
+                          )
+                        }
+                        onClear={() => setSelectedJobAppIds([])}
+                        onDeleteSelected={() => void handleBulkDeleteJobApps()}
+                        deleting={bulkDeletingKey === 'jobApps'}
+                        labelBn="জব আবেদন"
+                        compact
+                      />
+                    )}
 
                     {selectedJobAppIds.length > 0 && (
                       <div className="p-3 rounded-xl bg-[var(--green-50)] border border-[#c5dfd2] flex flex-wrap items-center gap-2 text-xs">
@@ -5510,14 +5959,16 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                       <option value="নিয়োগপ্রাপ্ত">নিয়োগপ্রাপ্ত</option>
                                       <option value="বাতিল">বাতিল</option>
                                     </select>
-                                    <button
-                                      type="button"
-                                      aria-label={`${ja.applicantName} মুছুন`}
-                                      onClick={() => void handleDeleteJobApp(ja.id)}
-                                      className="px-2 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
-                                    >
-                                      <i className="bi bi-trash" aria-hidden="true"></i>
-                                    </button>
+                                    {canAction('delete_records') && (
+                                      <button
+                                        type="button"
+                                        aria-label={`${ja.applicantName} মুছুন`}
+                                        onClick={() => void handleDeleteJobApp(ja.id)}
+                                        className="px-2 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
+                                      >
+                                        <i className="bi bi-trash" aria-hidden="true"></i>
+                                      </button>
+                                    )}
                                   </div>
                                 </td>
                               </tr>
@@ -5902,6 +6353,161 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           </div>
                         );
                       })}
+                    </div>
+
+                    {/* Site Favicon Control with Live Browser Tab Preview */}
+                    <div className="p-4 rounded-xl border border-[var(--line)] bg-[#fafbf9] space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-extrabold text-[var(--ink)] block">
+                            সাইট ফেভিকন (Favicon / ব্রাউজার ট্যাব আইকন)
+                          </span>
+                          <span className="text-[11px] text-[var(--muted)]">
+                            ব্রাউজার ট্যাব, বুকমার্ক ও মোবাইল হোম স্ক্রিনে যে ছোট আইকনটি দেখাবে (PNG, SVG, ICO, WEBP বা JPG — প্রস্তাবিত ৬৪×৬৪ বা ১২৮×১২৮ পিক্সেল)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSettingsForm((prev) => ({
+                              ...prev,
+                              faviconUrl: '',
+                            }))
+                          }
+                          className="text-[11px] font-bold text-[var(--green-700)] bg-transparent border-0 cursor-pointer hover:underline"
+                        >
+                          ডিফল্ট রিসেট
+                        </button>
+                      </div>
+
+                      <div className="grid md:grid-cols-12 gap-4 items-center">
+                        {/* Icon preview + live browser tab mock */}
+                        <div className="md:col-span-5 space-y-2.5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-16 h-16 rounded-xl border border-[var(--line)] bg-white flex items-center justify-center overflow-hidden shrink-0">
+                              <img
+                                src={
+                                  settingsForm.faviconUrl ||
+                                  settingsForm.govtSealUrl ||
+                                  '/images/bd-seal.svg'
+                                }
+                                alt="সাইট ফেভিকন প্রিভিউ"
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 object-contain"
+                              />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[11px] font-bold text-[var(--muted)] mb-1">
+                                ব্রাউজার ট্যাব প্রিভিউ
+                              </p>
+                              <div className="rounded-t-lg border border-b-0 border-[#c9d4ce] bg-white px-3 py-2 flex items-center gap-2 max-w-[240px]">
+                                <img
+                                  src={
+                                    settingsForm.faviconUrl ||
+                                    settingsForm.govtSealUrl ||
+                                    '/images/bd-seal.svg'
+                                  }
+                                  alt=""
+                                  aria-hidden="true"
+                                  referrerPolicy="no-referrer"
+                                  className="w-4 h-4 object-contain shrink-0"
+                                />
+                                <span className="text-xs font-semibold text-[var(--ink)] truncate">
+                                  {settingsForm.portalShortName || 'টিটিসি রামু পোর্টাল'}
+                                </span>
+                                <i
+                                  className="bi bi-x text-xs text-[var(--muted)] ml-auto shrink-0"
+                                  aria-hidden="true"
+                                ></i>
+                              </div>
+                              <div className="h-[2px] bg-[#dfe6e2] rounded-b max-w-[240px]" />
+                            </div>
+                          </div>
+                          {!settingsForm.faviconUrl && (
+                            <p className="text-[11px] text-[var(--muted)]">
+                              বর্তমানে স্বয়ংক্রিয়ভাবে সরকারি সিল / ডিফল্ট আইকন ব্যবহৃত হচ্ছে।
+                            </p>
+                          )}
+                        </div>
+
+                        {/* URL & Upload controls */}
+                        <div className="md:col-span-7 space-y-2">
+                          <input
+                            type="text"
+                            aria-label="সাইট ফেভিকন URL"
+                            className="form-control py-2 text-xs min-h-0"
+                            placeholder="ফেভিকন ছবির URL লিখুন অথবা নিচ থেকে ফাইল আপলোড করুন"
+                            value={settingsForm.faviconUrl || ''}
+                            onChange={(e) =>
+                              setSettingsForm((prev) => ({
+                                ...prev,
+                                faviconUrl: e.target.value,
+                              }))
+                            }
+                          />
+                          <div className="flex flex-wrap items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[var(--line)] bg-white text-xs font-bold text-[var(--green-900)] cursor-pointer">
+                              <i className="bi bi-cloud-upload" aria-hidden="true"></i>
+                              <span>ফেভিকন আপলোড করুন</span>
+                              <input
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon,.ico"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0] || null;
+                                  e.target.value = '';
+                                  if (!file) return;
+                                  if (file.size > 1024 * 1024) {
+                                    void Swal.fire({
+                                      icon: 'warning',
+                                      title: 'ফাইল বড়',
+                                      text: 'ফেভিকনের জন্য অনুগ্রহ করে ১ মেগাবাইটের কম সাইজের ছবি (PNG/SVG/ICO/WEBP) নির্বাচন করুন।',
+                                      confirmButtonColor: '#0c3b2e',
+                                    });
+                                    return;
+                                  }
+                                  const allowedExt = /\.(png|jpe?g|webp|svg|ico)$/i.test(file.name);
+                                  const allowedMime = /^image\/(png|jpeg|jpg|webp|svg\+xml|x-icon|vnd\.microsoft\.icon)$/i.test(file.type);
+                                  if (!allowedMime && !allowedExt) {
+                                    void Swal.fire({
+                                      icon: 'warning',
+                                      title: 'ফাইল ফরম্যাট সমর্থিত নয়',
+                                      text: 'অনুগ্রহ করে PNG, SVG, ICO, WEBP অথবা JPG ফরম্যাটের ছবি নির্বাচন করুন।',
+                                      confirmButtonColor: '#0c3b2e',
+                                    });
+                                    return;
+                                  }
+                                  handleImageUpload(file, (rawDataUrl) => {
+                                    const normalizedUrl =
+                                      /\.ico$/i.test(file.name) &&
+                                      /^data:(application\/octet-stream|);base64,/i.test(rawDataUrl)
+                                        ? rawDataUrl.replace(/^data:[^;]*;base64,/i, 'data:image/x-icon;base64,')
+                                        : rawDataUrl;
+                                    setSettingsForm((prev) => ({
+                                      ...prev,
+                                      faviconUrl: normalizedUrl,
+                                    }));
+                                  });
+                                }}
+                              />
+                            </label>
+                            {settingsForm.faviconUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSettingsForm((prev) => ({
+                                    ...prev,
+                                    faviconUrl: '',
+                                  }))
+                                }
+                                className="px-3 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
+                              >
+                                কাস্টম ফেভিকন সরান
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </section>
 
@@ -7271,13 +7877,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteJobApp(detailJobApp.id)}
-                      className="px-3.5 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
-                    >
-                      আবেদন মুছুন
-                    </button>
+                    {canAction('delete_records') ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteJobApp(detailJobApp.id)}
+                        className="px-3.5 py-2 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
+                      >
+                        আবেদন মুছুন
+                      </button>
+                    ) : (
+                      <span />
+                    )}
                     <button
                       type="button"
                       disabled={savingJobApp}

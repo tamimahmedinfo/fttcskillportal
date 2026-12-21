@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
+import { PortalLoader } from './PortalLoader';
 import {
   buildUnifiedReceiptEntries,
   chunkItemsForTwoUp,
@@ -589,7 +590,11 @@ export function BulkDocumentsPanel({
           </div>
 
           {loading ? (
-            <p className="text-xs text-[var(--muted)] text-center py-6">তথ্য লোড হচ্ছে...</p>
+            <PortalLoader
+              mode="inline"
+              label="তথ্য লোড হচ্ছে..."
+              emblemUrl={settings.faviconUrl || settings.govtSealUrl}
+            />
           ) : activeItems.length === 0 ? (
             <p className="text-xs text-[var(--muted)] text-center py-6">
               নির্বাচিত কোর্স, ব্যাচ বা ফিল্টারে কোনো রেকর্ড পাওয়া যায়নি।

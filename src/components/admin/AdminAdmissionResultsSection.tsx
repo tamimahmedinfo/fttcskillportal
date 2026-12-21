@@ -6,6 +6,11 @@ import {
   OfficialResultNoticeSheet,
   toBnNumberPadded,
 } from '../OfficialResultNoticeSheet';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   AdmissionBatch,
   AdmissionExamResultRecord,
@@ -122,6 +127,8 @@ export function AdminAdmissionResultsSection({
   const [syncAppStatus, setSyncAppStatus] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, DraftAdmissionRow>>({});
   const [savingBulk, setSavingBulk] = useState(false);
+  const [bulkDeletingResults, setBulkDeletingResults] = useState(false);
+  const [bulkDeletingNotices, setBulkDeletingNotices] = useState(false);
 
   // Single-applicant quick entry
   const [showSingleForm, setShowSingleForm] = useState(false);
@@ -253,6 +260,18 @@ export function AdminAdmissionResultsSection({
       return true;
     });
   }, [applications, entryScope, selectedEntryBatch, entryCourseFilter, entrySearch]);
+
+  const visibleResultIds = useMemo(
+    () =>
+      filteredApplicants
+        .map((a) => resultsByRef.get(a.ref.toUpperCase())?.id)
+        .filter((id): id is string => Boolean(id)),
+    [filteredApplicants, resultsByRef]
+  );
+  const resultSelection = useBulkSelection(visibleResultIds);
+
+  const visibleNoticeIds = useMemo(() => admissionNotices.map((n) => n.id), [admissionNotices]);
+  const noticeSelection = useBulkSelection(visibleNoticeIds);
 
   useEffect(() => {
     const initial: Record<string, DraftAdmissionRow> = {};
@@ -540,6 +559,25 @@ export function AdminAdmissionResultsSection({
       headers: { Authorization: `Bearer ${token}` },
     });
     await onRefresh();
+  }
+
+  async function handleBulkDeleteResults() {
+    if (resultSelection.selectedCount === 0) return;
+    setBulkDeletingResults(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: resultSelection.selectedIds,
+        labelBn: 'ভর্তি পরীক্ষার ফলাফল',
+        getUrl: (id) => `/api/admin/admission-results/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        resultSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeletingResults(false);
+    }
   }
 
   // Printable sheet dataset
@@ -901,6 +939,27 @@ export function AdminAdmissionResultsSection({
     });
     setNoticeId('');
     await onRefresh();
+  }
+
+  async function handleBulkDeleteNotices() {
+    if (noticeSelection.selectedCount === 0) return;
+    setBulkDeletingNotices(true);
+    try {
+      const deletedSet = new Set(noticeSelection.selectedIds);
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: noticeSelection.selectedIds,
+        labelBn: 'ফলাফল নোটিশ',
+        getUrl: (id) => `/api/admin/admission-notices/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        if (noticeId && deletedSet.has(noticeId)) setNoticeId('');
+        noticeSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeletingNotices(false);
+    }
   }
 
   async function handleDownloadNoticePdf() {
@@ -1297,6 +1356,18 @@ export function AdminAdmissionResultsSection({
             </span>
           </div>
 
+          <BulkSelectBar
+            totalCount={visibleResultIds.length}
+            selectedCount={resultSelection.selectedCount}
+            allSelected={resultSelection.allSelected}
+            onToggleAll={resultSelection.toggleAll}
+            onClear={resultSelection.clear}
+            onDeleteSelected={() => void handleBulkDeleteResults()}
+            deleting={bulkDeletingResults}
+            labelBn="ভর্তি পরীক্ষার ফলাফল"
+            compact
+          />
+
           {filteredApplicants.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl">
               নির্বাচিত ফিল্টারে কোনো আবেদনকারী পাওয়া যায়নি।
@@ -1306,6 +1377,16 @@ export function AdminAdmissionResultsSection({
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-xs text-[var(--muted)]">
+                    <th className="py-2 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সকল সংরক্ষিত ফলাফল নির্বাচন"
+                        disabled={visibleResultIds.length === 0}
+                        checked={resultSelection.allSelected}
+                        onChange={resultSelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer disabled:opacity-40"
+                      />
+                    </th>
                     <th className="py-2 pr-2 whitespace-nowrap">রোল</th>
                     <th className="py-2 px-2">আবেদনকারী</th>
                     <th className="py-2 px-2 text-center whitespace-nowrap">লিখিত (৫০)</th>
@@ -1322,13 +1403,27 @@ export function AdminAdmissionResultsSection({
                   {filteredApplicants.map((app) => {
                     const d = getDraft(app);
                     const savedRecord = resultsByRef.get(app.ref.toUpperCase());
+                    const isSelected = Boolean(savedRecord && resultSelection.selectedSet.has(savedRecord.id));
                     const total =
                       clampScore(d.writtenScore, 50) +
                       clampScore(d.practicalVivaScore, 50);
                     const meritRank = liveMeritPreviewByRef.get(app.ref.toUpperCase());
 
                     return (
-                      <tr key={app.ref} className="hover:bg-[#fafbf9]">
+                      <tr key={app.ref} className={isSelected ? 'bg-[#fff5f4]' : 'hover:bg-[#fafbf9]'}>
+                        <td className="py-2.5 pr-2">
+                          {savedRecord ? (
+                            <input
+                              type="checkbox"
+                              aria-label={`${app.ref} ফলাফল নির্বাচন`}
+                              checked={isSelected}
+                              onChange={() => resultSelection.toggleOne(savedRecord.id)}
+                              className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                            />
+                          ) : (
+                            <span className="inline-block w-4" />
+                          )}
+                        </td>
                         <td className="py-2.5 pr-2 font-extrabold text-[var(--green-900)] tabular-nums whitespace-nowrap">
                           {app.ref}
                         </td>
@@ -1832,18 +1927,29 @@ export function AdminAdmissionResultsSection({
                     সংরক্ষিত নোটিশ:
                   </span>
                   {admissionNotices.map((n) => (
-                    <button
+                    <div
                       key={n.id}
-                      type="button"
-                      onClick={() => loadNoticeIntoEditor(n)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold border whitespace-nowrap ${
                         noticeId === n.id
                           ? 'bg-[var(--green-900)] text-white border-[var(--green-900)]'
                           : 'bg-white text-[var(--ink)] border-[var(--line)]'
                       }`}
                     >
-                      {n.courseTitle} ({n.noticeDateBn})
-                    </button>
+                      <input
+                        type="checkbox"
+                        aria-label={`${n.courseTitle} নোটিশ নির্বাচন`}
+                        checked={noticeSelection.selectedSet.has(n.id)}
+                        onChange={() => noticeSelection.toggleOne(n.id)}
+                        className="w-3.5 h-3.5 accent-[var(--green-900)] cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => loadNoticeIntoEditor(n)}
+                        className="bg-transparent border-0 p-0 font-bold text-inherit cursor-pointer"
+                      >
+                        {n.courseTitle} ({n.noticeDateBn})
+                      </button>
+                    </div>
                   ))}
                   <button
                     type="button"
@@ -1871,6 +1977,19 @@ export function AdminAdmissionResultsSection({
                   <span>পাবলিক পোর্টালে দেখান</span>
                 </label>
               </div>
+              {admissionNotices.length > 0 && (
+                <BulkSelectBar
+                  totalCount={admissionNotices.length}
+                  selectedCount={noticeSelection.selectedCount}
+                  allSelected={noticeSelection.allSelected}
+                  onToggleAll={noticeSelection.toggleAll}
+                  onClear={noticeSelection.clear}
+                  onDeleteSelected={() => void handleBulkDeleteNotices()}
+                  deleting={bulkDeletingNotices}
+                  labelBn="ফলাফল নোটিশ"
+                  compact
+                />
+              )}
 
               <div className="grid sm:grid-cols-12 gap-2.5 items-end pt-2 border-t border-[#e3e9e4]">
                 <div className="sm:col-span-4">

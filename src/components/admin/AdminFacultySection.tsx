@@ -3,6 +3,7 @@ import Swal from 'sweetalert2';
 import { getFacultyProfileRichnessCount, normalizeAssignedCourseIds } from '../../data/trainerScope';
 import { getSafeInitials } from '../../utils/bengaliText';
 import type { CourseItem, FacultyMember, FacultyStatus } from '../../types';
+import { BulkSelectBar, confirmAndRunBulkDelete, useBulkSelection } from './BulkSelectBar';
 
 interface AdminFacultySectionProps {
   token: string;
@@ -59,6 +60,8 @@ export function AdminFacultySection({
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('সব');
   const [statusFilter, setStatusFilter] = useState<'সব' | FacultyStatus>('সব');
+  const [showCreateForm, setShowCreateForm] = useState(faculty.length === 0);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [editingMember, setEditingMember] = useState<FacultyMember | null>(null);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
   const [savingEdit, setSavingEdit] = useState(false);
@@ -368,9 +371,31 @@ export function AdminFacultySection({
       f.nameBn.toLowerCase().includes(q) ||
       f.nameEn.toLowerCase().includes(q) ||
       f.designation.toLowerCase().includes(q) ||
-      f.phone.includes(q);
+      f.phone.includes(q) ||
+      (f.email || '').toLowerCase().includes(q);
     return okDept && okStatus && okQ;
   });
+
+  const selection = useBulkSelection(filtered.map((f) => f.id));
+
+  async function handleBulkDelete() {
+    if (selection.selectedCount === 0) return;
+    setBulkDeleting(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: selection.selectedIds,
+        labelBn: 'প্রশিক্ষক / স্টাফ',
+        getUrl: (id) => `/api/admin/faculty/${encodeURIComponent(id)}`,
+      });
+      if (result.deletedCount > 0) {
+        selection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   const activeCount = faculty.filter((f) => f.status === 'কর্মরত').length;
   const leaveCount = faculty.filter((f) => f.status === 'ছুটিতে').length;
@@ -406,18 +431,36 @@ export function AdminFacultySection({
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-5 items-start">
-        {/* Create Faculty Form */}
-        <section className="lg:col-span-5 card-box space-y-3.5">
-          <div>
-            <h2 className="card-heading">নতুন প্রশিক্ষক / স্টাফ যোগ করুন</h2>
-            <p className="card-sub mb-0">
-              ট্রেডভিত্তিক প্রশিক্ষক, অধ্যক্ষ ও প্রশাসনিক কর্মকর্তাদের ডিরেক্টরি পরিচালনা করুন
-            </p>
+      <div className="space-y-5">
+        {/* Collapsible Create Faculty Form */}
+        <section className="card-box space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="card-heading">নতুন প্রশিক্ষক / স্টাফ যোগ করুন</h2>
+              <p className="card-sub mb-0">
+                ট্রেডভিত্তিক প্রশিক্ষক, অধ্যক্ষ ও প্রশাসনিক কর্মকর্তাদের ডিরেক্টরি পরিচালনা করুন
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCreateForm((v) => !v)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border ${
+                showCreateForm
+                  ? 'border-[var(--line)] bg-white text-[var(--ink)]'
+                  : 'border-0 bg-[var(--green-900)] text-white'
+              }`}
+            >
+              <i
+                className={`bi ${showCreateForm ? 'bi-chevron-up' : 'bi-person-plus-fill'}`}
+                aria-hidden="true"
+              ></i>
+              <span>{showCreateForm ? 'ফর্ম লুকান' : 'নতুন প্রশিক্ষক যোগ করুন'}</span>
+            </button>
           </div>
 
-          <form onSubmit={(e) => void handleCreateFaculty(e)} className="space-y-3">
-            <div className="grid sm:grid-cols-2 gap-2.5">
+          {showCreateForm && (
+          <form onSubmit={(e) => void handleCreateFaculty(e)} className="space-y-3 pt-2 border-t border-[var(--line)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="form-label" htmlFor="facNameBn">
                   নাম (বাংলায়) <span className="req">*</span>
@@ -445,9 +488,6 @@ export function AdminFacultySection({
                   onChange={(e) => setNameEn(e.target.value)}
                 />
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="form-label" htmlFor="facDesig">
                   পদবি <span className="req">*</span>
@@ -484,21 +524,20 @@ export function AdminFacultySection({
               </div>
             </div>
 
-            <div>
-              <label className="form-label" htmlFor="facQual">
-                শিক্ষাগত যোগ্যতা ও সনদ
-              </label>
-              <input
-                id="facQual"
-                type="text"
-                placeholder="যেমন: ডিপ্লোমা ইন ইলেকট্রিক্যাল · NTVQF Assessor"
-                className="form-control"
-                value={qualification}
-                onChange={(e) => setQualification(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="sm:col-span-2">
+                <label className="form-label" htmlFor="facQual">
+                  শিক্ষাগত যোগ্যতা ও সনদ
+                </label>
+                <input
+                  id="facQual"
+                  type="text"
+                  placeholder="যেমন: ডিপ্লোমা ইন ইলেকট্রিক্যাল · NTVQF Assessor"
+                  className="form-control"
+                  value={qualification}
+                  onChange={(e) => setQualification(e.target.value)}
+                />
+              </div>
               <div>
                 <label className="form-label" htmlFor="facPhone">
                   মোবাইল নম্বর
@@ -587,25 +626,28 @@ export function AdminFacultySection({
               )}
             </div>
 
-            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--green-900)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showOnPublic}
-                onChange={(e) => setShowOnPublic(e.target.checked)}
-              />
-              <span>হোম পেজ ও পাবলিক পোর্টালে প্রদর্শন করুন</span>
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--green-900)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showOnPublic}
+                  onChange={(e) => setShowOnPublic(e.target.checked)}
+                />
+                <span>হোম পেজ ও পাবলিক পোর্টালে প্রদর্শন করুন</span>
+              </label>
 
-            <button type="submit" disabled={submitting} className="btn-search py-2.5 text-sm">
-              {submitting ? 'সংরক্ষণ হচ্ছে...' : 'প্রশিক্ষক যোগ করুন'}
-            </button>
+              <button type="submit" disabled={submitting} className="btn-search py-2.5 px-6 text-sm w-full sm:w-auto">
+                {submitting ? 'সংরক্ষণ হচ্ছে...' : 'প্রশিক্ষক যোগ করুন'}
+              </button>
+            </div>
           </form>
+          )}
         </section>
 
-        {/* Faculty Directory List */}
-        <section className="lg:col-span-7 card-box space-y-4">
+        {/* Full-width Faculty Directory List */}
+        <section className="card-box space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h2 className="card-heading">প্রশিক্ষক ও স্টাফ ডিরেক্টরি ({filtered.length})</h2>
               <p className="text-xs text-[var(--muted)]">
                 কর্মরত প্রশিক্ষকদের তথ্য ও পাবলিক দৃশ্যমানতা এখান থেকে নিয়ন্ত্রণ করুন
@@ -671,49 +713,78 @@ export function AdminFacultySection({
             </select>
           </div>
 
+          <BulkSelectBar
+            totalCount={filtered.length}
+            selectedCount={selection.selectedCount}
+            allSelected={selection.allSelected}
+            onToggleAll={selection.toggleAll}
+            onClear={selection.clear}
+            onDeleteSelected={() => void handleBulkDelete()}
+            deleting={bulkDeleting}
+            labelBn="প্রশিক্ষক"
+          />
+
           {filtered.length === 0 ? (
             <div className="py-10 text-center border border-dashed border-[var(--line)] rounded-xl text-xs text-[var(--muted)]">
               কোনো প্রশিক্ষক বা স্টাফ পাওয়া যায়নি।
             </div>
           ) : (
-            <div className="divide-y divide-[#eef1ec]">
-              {filtered.map((f) => (
-                <div
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+              {filtered.map((f) => {
+                const isSelected = selection.selectedSet.has(f.id);
+                return (
+                <article
                   key={f.id}
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-colors min-w-0 ${
+                    isSelected
+                      ? 'bg-[#fff5f4] border-[#f4c3bd]'
+                      : 'bg-[#fcfdfc] border-[var(--line)] hover:border-[#b7cec2]'
+                  }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      aria-label={`${f.nameBn} নির্বাচন`}
+                      checked={isSelected}
+                      onChange={() => selection.toggleOne(f.id)}
+                      className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                    />
                     {f.photoData && !brokenPhotoIds[f.id] ? (
                       <img
                         src={f.photoData}
                         alt={f.nameBn}
+                        loading="lazy"
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setBrokenPhotoIds((prev) => ({ ...prev, [f.id]: true }))
                         }
-                        className="w-11 h-12 rounded-lg object-cover border border-[var(--line)] shrink-0"
+                        className="w-12 h-14 rounded-lg object-cover border border-[var(--line)] shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-12 rounded-lg bg-[var(--green-50)] border border-[#c5dfd2] text-[var(--green-900)] font-extrabold text-sm flex items-center justify-center shrink-0">
+                      <div className="w-12 h-14 rounded-lg bg-[var(--green-50)] border border-[#c5dfd2] text-[var(--green-900)] font-extrabold text-sm flex items-center justify-center shrink-0">
                         {getSafeInitials(f.nameBn)}
                       </div>
                     )}
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="font-extrabold text-sm text-[var(--ink)]">{f.nameBn}</p>
-                      <p className="text-xs font-semibold text-[var(--green-700)]">
+                    <div className="flex-1 min-w-0 space-y-0.5">
+                      <p className="font-extrabold text-sm text-[var(--ink)] break-words leading-snug">
+                        {f.nameBn}
+                      </p>
+                      <p className="text-xs font-semibold text-[var(--green-700)] break-words">
                         {f.designation} · {f.department}
                       </p>
-                      <p className="text-xs text-[var(--muted)] truncate">
-                        {f.qualification || f.nameEn}
-                      </p>
-                      <p className="text-xs text-[var(--muted)] tabular-nums">
+                      {(f.qualification || f.nameEn) && (
+                        <p className="text-xs text-[var(--muted)] break-words">
+                          {f.qualification || f.nameEn}
+                        </p>
+                      )}
+                      <p className="text-xs text-[var(--muted)] tabular-nums break-all">
                         মোবাইল: {f.phone || '—'}
                         {f.email ? ` · ${f.email}` : ''}
                       </p>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
                         {f.hasLoginAccount ? (
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${
+                            className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold border break-all ${
                               f.loginActive !== false
                                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                                 : 'bg-red-50 text-red-700 border-red-200'
@@ -746,60 +817,66 @@ export function AdminFacultySection({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <select
-                      aria-label={`${f.nameBn} অবস্থা`}
-                      value={f.status}
-                      onChange={(e) => void handleStatusChange(f, e.target.value as FacultyStatus)}
-                      className={`border rounded-lg px-2 py-1 text-xs font-bold cursor-pointer ${
-                        f.status === 'কর্মরত'
-                          ? 'bg-[var(--ok-bg)] text-[var(--ok)] border-[#b6dfc7]'
-                          : f.status === 'ছুটিতে'
-                            ? 'bg-[var(--warn-bg)] text-[var(--warn)] border-[#f3d991]'
-                            : 'bg-[var(--paper)] text-[var(--muted)] border-[var(--line)]'
-                      }`}
-                    >
-                      <option value="কর্মরত">কর্মরত</option>
-                      <option value="ছুটিতে">ছুটিতে</option>
-                      <option value="অবসরপ্রাপ্ত">অবসরপ্রাপ্ত</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => void handleTogglePublic(f)}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer ${
-                        f.showOnPublic
-                          ? 'bg-[var(--green-50)] text-[var(--green-900)] border-[#c5dfd2]'
-                          : 'bg-white text-[var(--muted)] border-[var(--line)]'
-                      }`}
-                    >
-                      {f.showOnPublic ? 'পাবলিক' : 'গোপন'}
-                    </button>
-                    {isSuperAdmin && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#e8ece8]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <select
+                        aria-label={`${f.nameBn} অবস্থা`}
+                        value={f.status}
+                        onChange={(e) => void handleStatusChange(f, e.target.value as FacultyStatus)}
+                        className={`border rounded-lg px-2 py-1 text-xs font-bold cursor-pointer ${
+                          f.status === 'কর্মরত'
+                            ? 'bg-[var(--ok-bg)] text-[var(--ok)] border-[#b6dfc7]'
+                            : f.status === 'ছুটিতে'
+                              ? 'bg-[var(--warn-bg)] text-[var(--warn)] border-[#f3d991]'
+                              : 'bg-[var(--paper)] text-[var(--muted)] border-[var(--line)]'
+                        }`}
+                      >
+                        <option value="কর্মরত">কর্মরত</option>
+                        <option value="ছুটিতে">ছুটিতে</option>
+                        <option value="অবসরপ্রাপ্ত">অবসরপ্রাপ্ত</option>
+                      </select>
                       <button
                         type="button"
-                        onClick={() => openAccessModal(f)}
-                        className="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-sky-900 text-xs font-bold cursor-pointer hover:bg-sky-100"
+                        onClick={() => void handleTogglePublic(f)}
+                        className={`px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer whitespace-nowrap ${
+                          f.showOnPublic
+                            ? 'bg-[var(--green-50)] text-[var(--green-900)] border-[#c5dfd2]'
+                            : 'bg-white text-[var(--muted)] border-[var(--line)]'
+                        }`}
                       >
-                        লগইন ও কোর্স অ্যাক্সেস
+                        {f.showOnPublic ? 'পাবলিক' : 'গোপন'}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setEditingMember(f)}
-                      className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-white text-xs font-bold cursor-pointer"
-                    >
-                      সম্পাদনা
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(f)}
-                      className="px-2.5 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
-                    >
-                      মুছুন
-                    </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => openAccessModal(f)}
+                          className="px-2.5 py-1 rounded-lg border border-sky-200 bg-sky-50 text-sky-900 text-xs font-bold cursor-pointer hover:bg-sky-100 whitespace-nowrap"
+                        >
+                          লগইন ও কোর্স
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEditingMember(f)}
+                        className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        সম্পাদনা
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(f)}
+                        className="px-2.5 py-1 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        মুছুন
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                </article>
+                );
+              })}
             </div>
           )}
         </section>
@@ -908,7 +985,7 @@ export function AdminFacultySection({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label className="form-label" htmlFor="efPhone">
                   মোবাইল

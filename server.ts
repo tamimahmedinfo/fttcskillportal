@@ -434,7 +434,7 @@ function normalizePhone(phone: string | undefined): string {
 function sanitizeImageDataUrl(val: unknown): string | undefined {
   const raw = String(val || '').trim();
   if (!raw || raw.length > 3_000_000) return undefined;
-  if (/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
+  if (/^data:image\/(png|jpeg|jpg|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
     return raw;
   }
   if (/^(\/images\/|https?:\/\/)/i.test(raw)) {
@@ -8767,6 +8767,10 @@ ${noticesSummary}
         body.projectLogoUrl !== undefined
           ? (String(body.projectLogoUrl).trim() === '' ? '' : (sanitizeImageDataUrl(body.projectLogoUrl) ?? current.projectLogoUrl))
           : current.projectLogoUrl,
+      faviconUrl:
+        body.faviconUrl !== undefined
+          ? (String(body.faviconUrl).trim() === '' ? '' : (sanitizeImageDataUrl(body.faviconUrl) ?? (current.faviconUrl || '')))
+          : (current.faviconUrl || ''),
       supportLabel:
         body.supportLabel !== undefined ? String(body.supportLabel).trim() : current.supportLabel,
       supportName:

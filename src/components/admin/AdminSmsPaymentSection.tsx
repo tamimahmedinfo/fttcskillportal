@@ -2,6 +2,11 @@ import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { SimulatedSmsModal } from '../SimulatedSmsPreview';
 import { PaymentReconciliationWidget } from './PaymentReconciliationWidget';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   AdmissionBatch,
   ApplicationRecord,
@@ -89,6 +94,8 @@ export function AdminSmsPaymentSection({
   // Automation settings form state
   const [cfg, setCfg] = useState<SmsAutomationConfig>({ ...DEFAULT_CONFIG, ...smsConfig });
   const [savingConfig, setSavingConfig] = useState(false);
+  const [bulkDeletingSms, setBulkDeletingSms] = useState(false);
+  const [bulkDeletingPayments, setBulkDeletingPayments] = useState(false);
 
   const deliveredCount = useMemo(
     () => smsLogs.filter((l) => l.status === 'Delivered (Simulated)').length,
@@ -146,6 +153,12 @@ export function AdminSmsPaymentSection({
     });
   }, [payments, paySearch]);
 
+  const visibleSmsIds = useMemo(() => filteredSms.map((s) => s.id), [filteredSms]);
+  const smsSelection = useBulkSelection(visibleSmsIds);
+
+  const visiblePaymentIds = useMemo(() => filteredPayments.map((p) => p.id), [filteredPayments]);
+  const paymentSelection = useBulkSelection(visiblePaymentIds);
+
   const unpaidApplicants = useMemo(
     () => applications.filter((a) => a.paymentStatus !== 'পরিশোধিত'),
     [applications]
@@ -184,12 +197,40 @@ export function AdminSmsPaymentSection({
   }
 
   async function handleDeleteSms(id: string) {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'SMS লগ মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
     const res = await fetch(`/api/admin/sms/logs/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
     if (res.ok) {
       await onRefresh();
+    }
+  }
+
+  async function handleBulkDeleteSms() {
+    if (smsSelection.selectedCount === 0) return;
+    setBulkDeletingSms(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: smsSelection.selectedIds,
+        labelBn: 'SMS লগ',
+        getUrl: (id) => `/api/admin/sms/logs/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        smsSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeletingSms(false);
     }
   }
 
@@ -224,6 +265,25 @@ export function AdminSmsPaymentSection({
         text: json.message || 'পেমেন্ট রেকর্ডটি মুছে ফেলা যায়নি।',
         confirmButtonColor: '#0c3b2e',
       });
+    }
+  }
+
+  async function handleBulkDeletePayments() {
+    if (paymentSelection.selectedCount === 0) return;
+    setBulkDeletingPayments(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: paymentSelection.selectedIds,
+        labelBn: 'পেমেন্ট রেকর্ড',
+        getUrl: (id) => `/api/admin/payments/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        paymentSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeletingPayments(false);
     }
   }
 
@@ -496,6 +556,18 @@ export function AdminSmsPaymentSection({
             </div>
           </div>
 
+          <BulkSelectBar
+            totalCount={filteredSms.length}
+            selectedCount={smsSelection.selectedCount}
+            allSelected={smsSelection.allSelected}
+            onToggleAll={smsSelection.toggleAll}
+            onClear={smsSelection.clear}
+            onDeleteSelected={() => void handleBulkDeleteSms()}
+            deleting={bulkDeletingSms}
+            labelBn="SMS লগ"
+            compact
+          />
+
           {filteredSms.length === 0 ? (
             <div className="py-10 text-center border border-dashed border-[var(--line)] rounded-xl text-xs text-[var(--muted)]">
               নির্বাচিত ফিল্টারে কোনো SMS রেকর্ড পাওয়া যায়নি।
@@ -505,6 +577,15 @@ export function AdminSmsPaymentSection({
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-[#f4f7f4] border-b border-[var(--line)] text-[var(--muted)]">
+                    <th className="py-2.5 pl-3 pr-1 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সব SMS লগ নির্বাচন"
+                        checked={smsSelection.allSelected}
+                        onChange={smsSelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2.5 px-3 whitespace-nowrap">প্রাপক ও রোল</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">মোবাইল</th>
                     <th className="py-2.5 px-3 whitespace-nowrap">ধরন</th>
@@ -516,8 +597,18 @@ export function AdminSmsPaymentSection({
                 <tbody className="divide-y divide-[#eef1ec] bg-white">
                   {filteredSms.map((s) => {
                     const isFailed = s.status === 'Failed (Simulated)';
+                    const isSelected = smsSelection.selectedSet.has(s.id);
                     return (
-                      <tr key={s.id} className="hover:bg-[#fafbf9]">
+                      <tr key={s.id} className={isSelected ? 'bg-[#fff5f4]' : 'hover:bg-[#fafbf9]'}>
+                        <td className="py-2.5 pl-3 pr-1">
+                          <input
+                            type="checkbox"
+                            aria-label={`${s.recipientName} SMS নির্বাচন`}
+                            checked={isSelected}
+                            onChange={() => smsSelection.toggleOne(s.id)}
+                            className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                          />
+                        </td>
                         <td className="py-2.5 px-3">
                           <p className="font-bold text-[var(--ink)]">{s.recipientName}</p>
                           <p className="text-[11px] text-[var(--muted)] tabular-nums">
@@ -738,6 +829,18 @@ export function AdminSmsPaymentSection({
               />
             </div>
 
+            <BulkSelectBar
+              totalCount={filteredPayments.length}
+              selectedCount={paymentSelection.selectedCount}
+              allSelected={paymentSelection.allSelected}
+              onToggleAll={paymentSelection.toggleAll}
+              onClear={paymentSelection.clear}
+              onDeleteSelected={() => void handleBulkDeletePayments()}
+              deleting={bulkDeletingPayments}
+              labelBn="পেমেন্ট রেকর্ড"
+              compact
+            />
+
             {filteredPayments.length === 0 ? (
               <div className="py-10 text-center border border-dashed border-[var(--line)] rounded-xl text-xs text-[var(--muted)]">
                 কোনো পেমেন্ট রেকর্ড পাওয়া যায়নি।
@@ -747,6 +850,15 @@ export function AdminSmsPaymentSection({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-[#f4f7f4] border-b border-[var(--line)] text-[var(--muted)]">
+                      <th className="py-2.5 pl-3 pr-1 w-8">
+                        <input
+                          type="checkbox"
+                          aria-label="সব পেমেন্ট রেকর্ড নির্বাচন"
+                          checked={paymentSelection.allSelected}
+                          onChange={paymentSelection.toggleAll}
+                          className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                        />
+                      </th>
                       <th className="py-2.5 px-3 whitespace-nowrap">TrxID</th>
                       <th className="py-2.5 px-3">প্রার্থী ও কোর্স</th>
                       <th className="py-2.5 px-3 whitespace-nowrap">মাধ্যম</th>
@@ -756,8 +868,19 @@ export function AdminSmsPaymentSection({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#eef1ec] bg-white">
-                    {filteredPayments.map((p) => (
-                      <tr key={p.id} className="hover:bg-[#fafbf9]">
+                    {filteredPayments.map((p) => {
+                      const isSelected = paymentSelection.selectedSet.has(p.id);
+                      return (
+                      <tr key={p.id} className={isSelected ? 'bg-[#fff5f4]' : 'hover:bg-[#fafbf9]'}>
+                        <td className="py-2.5 pl-3 pr-1">
+                          <input
+                            type="checkbox"
+                            aria-label={`${p.trxId} নির্বাচন`}
+                            checked={isSelected}
+                            onChange={() => paymentSelection.toggleOne(p.id)}
+                            className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                          />
+                        </td>
                         <td className="py-2.5 px-3 font-extrabold text-[var(--green-900)] tabular-nums whitespace-nowrap">
                           {p.trxId}
                           <span className="block text-[10px] font-normal text-[var(--muted)]">
@@ -795,7 +918,8 @@ export function AdminSmsPaymentSection({
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

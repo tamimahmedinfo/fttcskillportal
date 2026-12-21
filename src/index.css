@@ -2307,6 +2307,69 @@
   will-change: transform;
 }
 
+@keyframes portal-orbit-cw {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes portal-orbit-ccw {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes portal-emblem-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.18;
+  }
+}
+
+@keyframes portal-shimmer-track {
+  0% {
+    transform: translateX(-105%);
+  }
+  100% {
+    transform: translateX(245%);
+  }
+}
+
+.portal-orbit-cw {
+  animation: portal-orbit-cw 2.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.portal-orbit-ccw {
+  animation: portal-orbit-ccw 3.2s linear infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.portal-emblem-breathe {
+  animation: portal-emblem-breathe 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.portal-shimmer-bar {
+  animation: portal-shimmer-track 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-orbit-cw,
+  .portal-orbit-ccw,
+  .portal-emblem-breathe,
+  .portal-shimmer-bar {
+    animation: none;
+  }
+}
+
 .card-hover-lift {
   transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.26s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.26s ease;
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import { CourseResultTranscriptModal } from './CourseResultTranscriptModal';
 import { MoneyReceiptModal } from './MoneyReceiptModal';
+import { PortalLoader } from './PortalLoader';
 import { getStudentAuthToken } from '../hooks/useStudentSession';
 import type {
   PaymentRecord,
@@ -116,7 +117,16 @@ export function StudentDashboardHub({ settings, onNavigate }: StudentDashboardHu
   }
 
   if (loading) {
-    return <div className="bg-white border border-[var(--line)] rounded-2xl p-8 text-center text-xs text-[var(--muted)]">ড্যাশবোর্ড তথ্য লোড হচ্ছে...</div>;
+    return (
+      <div className="bg-white border border-[var(--line)] rounded-2xl">
+        <PortalLoader
+          mode="section"
+          label="ড্যাশবোর্ড তথ্য লোড হচ্ছে..."
+          emblemUrl={settings.faviconUrl || settings.govtSealUrl}
+          instituteName={settings.instituteNameBn}
+        />
+      </div>
+    );
   }
 
   if (!data) {

@@ -445,6 +445,7 @@ export interface SiteSettings {
   govtSealUrl: string;
   ttcLogoUrl: string;
   projectLogoUrl: string;
+  faviconUrl?: string;
   supportLabel: string;
   supportName: string;
   supportRole: string;

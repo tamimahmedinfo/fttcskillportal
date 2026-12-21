@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   ClassRoutineItem,
   CourseItem,
@@ -48,6 +53,14 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
   const [exPass, setExPass] = useState(40);
 
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [bulkDeletingRoutines, setBulkDeletingRoutines] = useState(false);
+  const [bulkDeletingExams, setBulkDeletingExams] = useState(false);
+
+  const visibleRoutineIds = useMemo(() => routines.map((r) => r.id), [routines]);
+  const routineSelection = useBulkSelection(visibleRoutineIds);
+
+  const visibleExamIds = useMemo(() => exams.map((ex) => ex.id), [exams]);
+  const examSelection = useBulkSelection(visibleExamIds);
 
   const headers = useCallback(
     () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }),
@@ -104,12 +117,40 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
   }
 
   async function deleteRoutine(id: string) {
-    const res = await fetch(`/api/admin/routines/${id}`, {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'রুটিনটি মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/routines/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
     const json = (await res.json()) as { routines?: ClassRoutineItem[] };
     if (res.ok && json.routines) setRoutines(json.routines);
+  }
+
+  async function handleBulkDeleteRoutines() {
+    if (routineSelection.selectedCount === 0) return;
+    setBulkDeletingRoutines(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: routineSelection.selectedIds,
+        labelBn: 'ক্লাস রুটিন',
+        getUrl: (id) => `/api/admin/routines/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        routineSelection.clear();
+        await loadAll();
+      }
+    } finally {
+      setBulkDeletingRoutines(false);
+    }
   }
 
   async function addExam(e: React.FormEvent) {
@@ -142,12 +183,40 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
   }
 
   async function deleteExam(id: string) {
-    const res = await fetch(`/api/admin/exams/${id}`, {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'পরীক্ষার সময়সূচিটি মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/exams/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
     const json = (await res.json()) as { exams?: ExamScheduleItem[] };
     if (res.ok && json.exams) setExams(json.exams);
+  }
+
+  async function handleBulkDeleteExams() {
+    if (examSelection.selectedCount === 0) return;
+    setBulkDeletingExams(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: examSelection.selectedIds,
+        labelBn: 'পরীক্ষার সময়সূচি',
+        getUrl: (id) => `/api/admin/exams/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        examSelection.clear();
+        await loadAll();
+      }
+    } finally {
+      setBulkDeletingExams(false);
+    }
   }
 
   async function updateCertReq(id: string, status: DuplicateCertRequest['status']) {
@@ -234,10 +303,30 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
             </button>
           </form>
 
-          <div className="card-box overflow-x-auto">
+          <div className="card-box space-y-3 overflow-x-auto">
+            <BulkSelectBar
+              totalCount={routines.length}
+              selectedCount={routineSelection.selectedCount}
+              allSelected={routineSelection.allSelected}
+              onToggleAll={routineSelection.toggleAll}
+              onClear={routineSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteRoutines()}
+              deleting={bulkDeletingRoutines}
+              labelBn="ক্লাস রুটিন"
+              compact
+            />
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                  <th className="py-2 pr-2 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="সব রুটিন নির্বাচন"
+                      checked={routineSelection.allSelected}
+                      onChange={routineSelection.toggleAll}
+                      className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                    />
+                  </th>
                   <th className="py-2 pr-3">বার ও সময়</th>
                   <th className="py-2 px-3">কোর্স ও ব্যাচ</th>
                   <th className="py-2 px-3">বিষয়</th>
@@ -247,7 +336,16 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
               </thead>
               <tbody className="divide-y divide-[#eef1ec]">
                 {routines.map((rt) => (
-                  <tr key={rt.id}>
+                  <tr key={rt.id} className={routineSelection.selectedSet.has(rt.id) ? 'bg-[#fff5f4]' : ''}>
+                    <td className="py-2.5 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`${rt.subject} নির্বাচন`}
+                        checked={routineSelection.selectedSet.has(rt.id)}
+                        onChange={() => routineSelection.toggleOne(rt.id)}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </td>
                     <td className="py-2.5 pr-3 font-bold tabular-nums whitespace-nowrap">
                       {rt.dayOfWeek} · {rt.startTime}–{rt.endTime}
                     </td>
@@ -296,10 +394,30 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
             <button type="submit" className="btn-submit-main py-2.5 text-xs">+ পরীক্ষা প্রকাশ করুন</button>
           </form>
 
-          <div className="card-box overflow-x-auto">
+          <div className="card-box space-y-3 overflow-x-auto">
+            <BulkSelectBar
+              totalCount={exams.length}
+              selectedCount={examSelection.selectedCount}
+              allSelected={examSelection.allSelected}
+              onToggleAll={examSelection.toggleAll}
+              onClear={examSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteExams()}
+              deleting={bulkDeletingExams}
+              labelBn="পরীক্ষার সময়সূচি"
+              compact
+            />
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                  <th className="py-2 pr-2 w-8">
+                    <input
+                      type="checkbox"
+                      aria-label="সব পরীক্ষা নির্বাচন"
+                      checked={examSelection.allSelected}
+                      onChange={examSelection.toggleAll}
+                      className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                    />
+                  </th>
                   <th className="py-2 pr-3">তারিখ ও সময়</th>
                   <th className="py-2 px-3">শিরোনাম ও ধরন</th>
                   <th className="py-2 px-3">কোর্স ও ব্যাচ</th>
@@ -309,7 +427,16 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
               </thead>
               <tbody className="divide-y divide-[#eef1ec]">
                 {exams.map((ex) => (
-                  <tr key={ex.id}>
+                  <tr key={ex.id} className={examSelection.selectedSet.has(ex.id) ? 'bg-[#fff5f4]' : ''}>
+                    <td className="py-2.5 pr-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`${ex.title} নির্বাচন`}
+                        checked={examSelection.selectedSet.has(ex.id)}
+                        onChange={() => examSelection.toggleOne(ex.id)}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </td>
                     <td className="py-2.5 pr-3 tabular-nums font-bold">{ex.examDate} · {ex.startTime}–{ex.endTime}</td>
                     <td className="py-2.5 px-3 font-semibold">{ex.title} ({ex.examType})</td>
                     <td className="py-2.5 px-3">{ex.courseName} · {ex.batchTitle}</td>

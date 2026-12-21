@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { PageTransition, ScrollProgressBar } from './components/MotionPrimitives';
+import { PortalLoader } from './components/PortalLoader';
 import { SupportChatWidget } from './components/SupportChatWidget';
 import { useSiteSettings } from './hooks/useSiteSettings';
 import { AdminPage } from './pages/AdminPage';
@@ -23,10 +24,30 @@ function getCurrentUrl(): string {
 export default function App() {
   const [locationUrl, setLocationUrl] = useState<string>(() => getCurrentUrl());
   const siteSettings = useSiteSettings();
+  const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const p = window.location.pathname.toLowerCase();
+    return p !== '/download' && p !== '/download.php';
+  });
 
   useEffect(() => {
     applySiteThemeToDocument(siteSettings);
   }, [siteSettings]);
+
+  useEffect(() => {
+    if (!showBootSplash) return;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setShowBootSplash(false);
+    };
+    const minTimer = window.setTimeout(finish, 720);
+    return () => {
+      done = true;
+      window.clearTimeout(minTimer);
+    };
+  }, [showBootSplash]);
 
   useEffect(() => {
     const handlePop = () => {
@@ -147,6 +168,18 @@ export default function App() {
   if (isAdmin) {
     return (
       <MotionConfig reducedMotion="user">
+        <AnimatePresence>
+          {showBootSplash && (
+            <PortalLoader
+              key="boot-splash-admin"
+              mode="fullscreen"
+              label="অ্যাডমিন প্যানেল প্রস্তুত হচ্ছে..."
+              subtitle={siteSettings.portalShortName || 'টিটিসি রামু পোর্টাল'}
+              emblemUrl={siteSettings.faviconUrl || siteSettings.govtSealUrl}
+              instituteName={siteSettings.instituteNameBn}
+            />
+          )}
+        </AnimatePresence>
         <PageTransition routeKey="admin">
           <AdminPage onNavigate={navigate} />
         </PageTransition>
@@ -234,6 +267,18 @@ export default function App() {
 
       <SupportChatWidget currentPath={pathname} onNavigate={navigate} />
       <MobileBottomNav currentPath={pathname} onNavigate={navigate} />
+      <AnimatePresence>
+        {showBootSplash && (
+          <PortalLoader
+            key="boot-splash"
+            mode="fullscreen"
+            label="পোর্টাল লোড হচ্ছে..."
+            subtitle={siteSettings.sessionLabel ? `সেশন: ${siteSettings.sessionLabel}` : siteSettings.portalShortName}
+            emblemUrl={siteSettings.faviconUrl || siteSettings.govtSealUrl}
+            instituteName={siteSettings.instituteNameBn}
+          />
+        )}
+      </AnimatePresence>
     </MotionConfig>
   );
 }

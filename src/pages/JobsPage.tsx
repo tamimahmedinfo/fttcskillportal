@@ -12,6 +12,7 @@ import {
 } from '../components/MotionPrimitives';
 import { OfficialJobCircularView } from '../components/OfficialJobCircularView';
 import { PortalHeader } from '../components/PortalHeader';
+import { PortalLoader } from '../components/PortalLoader';
 import { SupportFooter } from '../components/SupportFooter';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { loadCloudJobsAndCirculars } from '../services/firebaseBackend';
@@ -654,9 +655,11 @@ export function JobsPage({
                 </div>
 
                 {loading ? (
-                  <p className="py-6 text-center text-sm text-[var(--muted)]">
-                    পদের তালিকা লোড হচ্ছে...
-                  </p>
+                  <PortalLoader
+                    mode="inline"
+                    label="পদের তালিকা লোড হচ্ছে..."
+                    emblemUrl={settings.faviconUrl || settings.govtSealUrl}
+                  />
                 ) : jobs.length === 0 ? (
                   <p className="py-6 text-center text-sm text-[var(--muted)]">
                     বর্তমানে কোনো সক্রিয় পদ নেই।
@@ -936,8 +939,13 @@ export function JobsPage({
             </div>
 
             {loading ? (
-              <div className="card-box py-10 text-center text-sm text-[var(--muted)]">
-                অফিশিয়াল নিয়োগ বিজ্ঞপ্তি লোড হচ্ছে...
+              <div className="card-box">
+                <PortalLoader
+                  mode="section"
+                  label="অফিশিয়াল নিয়োগ বিজ্ঞপ্তি লোড হচ্ছে..."
+                  emblemUrl={settings.faviconUrl || settings.govtSealUrl}
+                  instituteName={settings.instituteNameBn}
+                />
               </div>
             ) : jobCirculars.length === 0 ? (
               <div className="card-box py-10 text-center space-y-2">

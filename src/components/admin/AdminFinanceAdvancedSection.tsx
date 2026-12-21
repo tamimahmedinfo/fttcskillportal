@@ -17,6 +17,11 @@ import {
 } from '../../data/moneyReceipt';
 import { MoneyReceiptModal } from '../MoneyReceiptModal';
 import { AdminMfsGatewayTab } from './AdminMfsGatewayTab';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   ApplicationRecord,
   ExpenseRecord,
@@ -130,6 +135,8 @@ export function AdminFinanceAdvancedSection({
   const [schMode, setSchMode] = useState<'fixed' | 'percent'>('fixed');
   const [schValue, setSchValue] = useState(200);
   const [schReason, setSchReason] = useState('');
+  const [bulkDeletingExp, setBulkDeletingExp] = useState(false);
+  const [bulkDeletingSch, setBulkDeletingSch] = useState(false);
 
   const loadAllFinance = useCallback(async () => {
     const [rSch, rRec, rExp] = await Promise.all([
@@ -490,6 +497,25 @@ export function AdminFinanceAdvancedSection({
     if (res.ok && json.expenses) setExpenses(json.expenses);
   }
 
+  async function handleBulkDeleteExpenses() {
+    if (expenseSelection.selectedCount === 0) return;
+    setBulkDeletingExp(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: expenseSelection.selectedIds,
+        labelBn: 'ব্যয় রেকর্ড',
+        getUrl: (id) => `/api/admin/expenses/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        expenseSelection.clear();
+        await loadAllFinance();
+      }
+    } finally {
+      setBulkDeletingExp(false);
+    }
+  }
+
   async function handleGrantScholarship(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch('/api/admin/scholarships', {
@@ -529,12 +555,40 @@ export function AdminFinanceAdvancedSection({
   }
 
   async function handleDeleteScholarship(id: string) {
-    const res = await fetch(`/api/admin/scholarships/${id}`, {
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'বৃত্তি / ছাড়ের রেকর্ড মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonColor: '#b91c1c',
+      confirmButtonText: 'মুছুন',
+      cancelButtonText: 'বাতিল',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/scholarships/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
     const json = (await res.json()) as { scholarships?: ScholarshipWaiverRecord[] };
     if (res.ok && json.scholarships) setScholarships(json.scholarships);
+  }
+
+  async function handleBulkDeleteScholarships() {
+    if (scholarshipSelection.selectedCount === 0) return;
+    setBulkDeletingSch(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: scholarshipSelection.selectedIds,
+        labelBn: 'বৃত্তি / ছাড়',
+        getUrl: (id) => `/api/admin/scholarships/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        scholarshipSelection.clear();
+        await loadAllFinance();
+      }
+    } finally {
+      setBulkDeletingSch(false);
+    }
   }
 
   async function handleRefund(p: PaymentRecord) {
@@ -588,6 +642,12 @@ export function AdminFinanceAdvancedSection({
       expCatFilter === 'সব' ? expenses : expenses.filter((e) => e.category === expCatFilter),
     [expenses, expCatFilter]
   );
+
+  const visibleExpenseIds = useMemo(() => filteredExpenses.map((e) => e.id), [filteredExpenses]);
+  const expenseSelection = useBulkSelection(visibleExpenseIds);
+
+  const visibleScholarshipIds = useMemo(() => scholarships.map((s) => s.id), [scholarships]);
+  const scholarshipSelection = useBulkSelection(visibleScholarshipIds);
 
   const tabs: Array<{ id: FinanceTab; label: string; icon: string }> = [
     { id: 'generator', label: 'মানি রিসিট জেনারেটর', icon: 'bi-receipt-cutoff' },
@@ -1206,12 +1266,32 @@ export function AdminFinanceAdvancedSection({
                 {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
+            <BulkSelectBar
+              totalCount={filteredExpenses.length}
+              selectedCount={expenseSelection.selectedCount}
+              allSelected={expenseSelection.allSelected}
+              onToggleAll={expenseSelection.toggleAll}
+              onClear={expenseSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteExpenses()}
+              deleting={bulkDeletingExp}
+              labelBn="ব্যয় রেকর্ড"
+              compact
+            />
             {filteredExpenses.length === 0 ? (
               <p className="text-xs text-[var(--muted)] py-6 text-center">কোনো ব্যয়ের রেকর্ড নেই।</p>
             ) : (
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                    <th className="py-2 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সব ব্যয় রেকর্ড নির্বাচন"
+                        checked={expenseSelection.allSelected}
+                        onChange={expenseSelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2 pr-3">ভাউচার ও তারিখ</th>
                     <th className="py-2 px-3">খাত</th>
                     <th className="py-2 px-3">বিবরণ</th>
@@ -1221,7 +1301,16 @@ export function AdminFinanceAdvancedSection({
                 </thead>
                 <tbody className="divide-y divide-[#eef1ec]">
                   {filteredExpenses.map((ex) => (
-                    <tr key={ex.id}>
+                    <tr key={ex.id} className={expenseSelection.selectedSet.has(ex.id) ? 'bg-[#fff5f4]' : ''}>
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`${ex.title} নির্বাচন`}
+                          checked={expenseSelection.selectedSet.has(ex.id)}
+                          onChange={() => expenseSelection.toggleOne(ex.id)}
+                          className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                        />
+                      </td>
                       <td className="py-2.5 pr-3 tabular-nums">
                         <strong>{ex.voucherNo}</strong>
                         <span className="block text-[10.5px] text-[var(--muted)]">{ex.date}</span>
@@ -1329,13 +1418,33 @@ export function AdminFinanceAdvancedSection({
             </button>
           </form>
 
-          <div className="card-box overflow-x-auto">
+          <div className="card-box space-y-3 overflow-x-auto">
+            <BulkSelectBar
+              totalCount={scholarships.length}
+              selectedCount={scholarshipSelection.selectedCount}
+              allSelected={scholarshipSelection.allSelected}
+              onToggleAll={scholarshipSelection.toggleAll}
+              onClear={scholarshipSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteScholarships()}
+              deleting={bulkDeletingSch}
+              labelBn="বৃত্তি / ছাড়"
+              compact
+            />
             {scholarships.length === 0 ? (
               <p className="text-xs text-[var(--muted)] py-6 text-center">কোনো বৃত্তি বা ছাড় রেকর্ড নেই।</p>
             ) : (
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                    <th className="py-2 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সব বৃত্তি ও ছাড় নির্বাচন"
+                        checked={scholarshipSelection.allSelected}
+                        onChange={scholarshipSelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2 pr-3">রোল ও নাম</th>
                     <th className="py-2 px-3">ধরন</th>
                     <th className="py-2 px-3">ছাড়ের পরিমাণ</th>
@@ -1345,7 +1454,16 @@ export function AdminFinanceAdvancedSection({
                 </thead>
                 <tbody className="divide-y divide-[#eef1ec]">
                   {scholarships.map((s) => (
-                    <tr key={s.id}>
+                    <tr key={s.id} className={scholarshipSelection.selectedSet.has(s.id) ? 'bg-[#fff5f4]' : ''}>
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`${s.applicantRef} নির্বাচন`}
+                          checked={scholarshipSelection.selectedSet.has(s.id)}
+                          onChange={() => scholarshipSelection.toggleOne(s.id)}
+                          className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                        />
+                      </td>
                       <td className="py-2.5 pr-3 font-bold">{s.applicantRef} — {s.studentNameBn}</td>
                       <td className="py-2.5 px-3">{s.type}</td>
                       <td className="py-2.5 px-3 font-extrabold text-[var(--ok)] tabular-nums">৳{s.calculatedAmount}</td>

@@ -19,6 +19,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   govtSealUrl: '/images/bd-seal.svg',
   ttcLogoUrl: '',
   projectLogoUrl: '',
+  faviconUrl: '',
   supportLabel: 'টেকনিক্যাল ও পোর্টাল সহযোগিতায়',
   supportName: 'মিনহাজুর রহমান ইরফান',
   supportRole: 'আইটি সহকারী, কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু',

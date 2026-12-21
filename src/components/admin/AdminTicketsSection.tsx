@@ -1,5 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   FacultyMember,
   SupportTicket,
@@ -61,6 +66,29 @@ export function AdminTicketsSection({
   const [newSubject, setNewSubject] = useState('');
   const [newMessage, setNewMessage] = useState('');
   const [creating, setCreating] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  const filtered = useMemo(
+    () =>
+      tickets.filter((t) => {
+        const okSt = statusFilter === 'সব' || t.status === statusFilter;
+        const okPr = priorityFilter === 'সব' || t.priority === priorityFilter;
+        const okCat = categoryFilter === 'সব' || t.category === categoryFilter;
+        const q = search.trim().toLowerCase();
+        const okQ =
+          !q ||
+          t.ticketNo.toLowerCase().includes(q) ||
+          t.applicantName.toLowerCase().includes(q) ||
+          t.mobile.includes(q) ||
+          (t.refNo || '').toLowerCase().includes(q) ||
+          t.subject.toLowerCase().includes(q);
+        return okSt && okPr && okCat && okQ;
+      }),
+    [tickets, statusFilter, priorityFilter, categoryFilter, search]
+  );
+
+  const visibleTicketIds = useMemo(() => filtered.map((t) => t.id), [filtered]);
+  const ticketSelection = useBulkSelection(visibleTicketIds);
 
   function openManageModal(t: SupportTicket) {
     setActiveTicket(t);
@@ -162,20 +190,28 @@ export function AdminTicketsSection({
     await onRefresh();
   }
 
-  const filtered = tickets.filter((t) => {
-    const okSt = statusFilter === 'সব' || t.status === statusFilter;
-    const okPr = priorityFilter === 'সব' || t.priority === priorityFilter;
-    const okCat = categoryFilter === 'সব' || t.category === categoryFilter;
-    const q = search.trim().toLowerCase();
-    const okQ =
-      !q ||
-      t.ticketNo.toLowerCase().includes(q) ||
-      t.applicantName.toLowerCase().includes(q) ||
-      t.mobile.includes(q) ||
-      (t.refNo || '').toLowerCase().includes(q) ||
-      t.subject.toLowerCase().includes(q);
-    return okSt && okPr && okCat && okQ;
-  });
+  async function handleBulkDeleteTickets() {
+    if (ticketSelection.selectedCount === 0) return;
+    setBulkDeleting(true);
+    try {
+      const deletedSet = new Set(ticketSelection.selectedIds);
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: ticketSelection.selectedIds,
+        labelBn: 'টিকেট',
+        getUrl: (id) => `/api/admin/tickets/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        if (activeTicket && deletedSet.has(activeTicket.id)) {
+          setActiveTicket(null);
+        }
+        ticketSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   const openCount = tickets.filter((t) => t.status === 'খোলা').length;
   const inProgressCount = tickets.filter((t) => t.status === 'প্রক্রিয়াধীন').length;
@@ -322,6 +358,18 @@ export function AdminTicketsSection({
           </div>
         </div>
 
+        <BulkSelectBar
+          totalCount={filtered.length}
+          selectedCount={ticketSelection.selectedCount}
+          allSelected={ticketSelection.allSelected}
+          onToggleAll={ticketSelection.toggleAll}
+          onClear={ticketSelection.clear}
+          onDeleteSelected={() => void handleBulkDeleteTickets()}
+          deleting={bulkDeleting}
+          labelBn="টিকেট"
+          compact
+        />
+
         {filtered.length === 0 ? (
           <div className="py-10 text-center border border-dashed border-[var(--line)] rounded-xl text-xs text-[var(--muted)]">
             নির্বাচিত ফিল্টারে কোনো টিকেট পাওয়া যায়নি।
@@ -331,9 +379,19 @@ export function AdminTicketsSection({
             {filtered.map((t) => (
               <div
                 key={t.id}
-                className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                className={`py-4 px-2 -mx-2 rounded-lg flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                  ticketSelection.selectedSet.has(t.id) ? 'bg-[#fff5f4]' : ''
+                }`}
               >
-                <div className="space-y-1 min-w-0">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`${t.ticketNo} নির্বাচন`}
+                    checked={ticketSelection.selectedSet.has(t.id)}
+                    onChange={() => ticketSelection.toggleOne(t.id)}
+                    className="mt-1 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                  />
+                  <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                     <span className="font-extrabold text-[var(--green-900)]">{t.ticketNo}</span>
                     <span className="text-[var(--muted)]">·</span>
@@ -380,6 +438,7 @@ export function AdminTicketsSection({
                       প্রশাসনের উত্তর: {t.adminReply}
                     </p>
                   )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">

@@ -5,6 +5,7 @@ import type {
   AdminStudentUserSummary,
   AdminStudentUsersStats,
 } from '../../types';
+import { BulkSelectBar, confirmAndRunBulkDelete, useBulkSelection } from './BulkSelectBar';
 
 interface AdminStudentUsersSectionProps {
   token: string;
@@ -57,6 +58,7 @@ export function AdminStudentUsersSection({
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailData, setDetailData] = useState<AdminStudentUserDetail | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const loadUsers = useCallback(async () => {
     if (!token) return;
@@ -125,6 +127,28 @@ export function AdminStudentUsersSection({
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pagedUsers = filteredUsers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const selection = useBulkSelection(filteredUsers.map((u) => u.id));
+
+  async function handleBulkDeleteUsers() {
+    if (!canDelete || selection.selectedCount === 0) return;
+    setBulkDeleting(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: selection.selectedIds,
+        labelBn: 'স্টুডেন্ট অ্যাকাউন্ট',
+        getUrl: (id) => `/api/admin/student-users/${encodeURIComponent(id)}`,
+        warningText: 'নির্বাচিত স্টুডেন্ট অ্যাকাউন্টগুলো স্থায়ীভাবে মুছে যাবে। সংযুক্ত ভর্তি আবেদনগুলো অক্ষত থাকবে।',
+      });
+      if (result.deletedCount > 0) {
+        selection.clear();
+        await loadUsers();
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
 
   async function openDetail(userId: string) {
     setDetailLoading(true);
@@ -447,6 +471,19 @@ export function AdminStudentUsersSection({
           </div>
         )}
 
+        {canDelete && filteredUsers.length > 0 && (
+          <BulkSelectBar
+            totalCount={filteredUsers.length}
+            selectedCount={selection.selectedCount}
+            allSelected={selection.allSelected}
+            onToggleAll={selection.toggleAll}
+            onClear={selection.clear}
+            onDeleteSelected={() => void handleBulkDeleteUsers()}
+            deleting={bulkDeleting}
+            labelBn="অ্যাকাউন্ট"
+          />
+        )}
+
         {loading ? (
           <div className="py-12 text-center text-sm font-semibold text-[var(--muted)]">
             স্টুডেন্ট অ্যাকাউন্ট তালিকা লোড হচ্ছে...
@@ -466,6 +503,17 @@ export function AdminStudentUsersSection({
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[var(--line)] text-xs text-[var(--muted)]">
+                  {canDelete && (
+                    <th className="py-2.5 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সব অ্যাকাউন্ট নির্বাচন"
+                        checked={selection.allSelected}
+                        onChange={selection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </th>
+                  )}
                   <th className="py-2.5 pr-3">শিক্ষার্থী</th>
                   <th className="py-2.5 px-3">যোগাযোগ ও NID</th>
                   <th className="py-2.5 px-3">ঠিকানা ও শিক্ষা</th>
@@ -478,7 +526,21 @@ export function AdminStudentUsersSection({
                 {pagedUsers.map((u) => {
                   const initials = (u.nameEn || u.nameBn || 'S').trim().slice(0, 1).toUpperCase();
                   return (
-                    <tr key={u.id} className="hover:bg-[#fafbf9]">
+                    <tr
+                      key={u.id}
+                      className={selection.selectedSet.has(u.id) ? 'bg-[#fff5f4]' : 'hover:bg-[#fafbf9]'}
+                    >
+                      {canDelete && (
+                        <td className="py-3 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`${u.nameBn} নির্বাচন`}
+                            checked={selection.selectedSet.has(u.id)}
+                            onChange={() => selection.toggleOne(u.id)}
+                            className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-3 pr-3">
                         <div className="flex items-center gap-2.5 min-w-[180px]">
                           {u.photoData ? (

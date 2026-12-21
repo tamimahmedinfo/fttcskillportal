@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import Swal from 'sweetalert2';
 import { PaymentSimulationModal } from '../components/PaymentSimulationModal';
 import { PdfTemplateSelectorBar } from '../components/PdfTemplateSelectorBar';
+import { PortalLoader } from '../components/PortalLoader';
 import { resolveSettingTemplate } from '../data/pdfTemplates';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { getAdminAuthToken } from '../utils/adminAuth';
@@ -301,7 +302,14 @@ export function DownloadPage({ refNo, docType, onNavigate }: DownloadPageProps) 
 
       {loading && (
         <main className="wrap">
-          <div className="card-box">তথ্য লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</div>
+          <div className="card-box">
+            <PortalLoader
+              mode="section"
+              label="তথ্য লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন..."
+              emblemUrl={settings.faviconUrl || settings.govtSealUrl}
+              instituteName={settings.instituteNameBn}
+            />
+          </div>
         </main>
       )}
 

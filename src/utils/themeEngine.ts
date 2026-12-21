@@ -192,4 +192,62 @@ export function applySiteThemeToDocument(settings: Partial<SiteSettings>): void 
   const rawSize = Number(settings.themeFontSize);
   const fontSize = Number.isFinite(rawSize) ? Math.max(13, Math.min(18, Math.round(rawSize))) : 15;
   root.style.setProperty('--portal-font-size', `${fontSize}px`);
+
+  applyFaviconToDocument(settings);
+}
+
+export function sanitizeFaviconUrl(raw: unknown): string | null {
+  const val = String(raw || '').trim();
+  if (!val || val.length > 3_000_000) return null;
+  if (/^data:image\/(png|jpeg|jpg|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/i.test(val)) {
+    return val;
+  }
+  if (/^(\/(?!\/)|https?:\/\/)/i.test(val)) {
+    return val;
+  }
+  return null;
+}
+
+function detectFaviconMimeType(href: string): string {
+  const lower = href.toLowerCase();
+  if (lower.startsWith('data:image/svg+xml') || /\.svg(\?|$)/.test(lower)) return 'image/svg+xml';
+  if (lower.startsWith('data:image/x-icon') || lower.startsWith('data:image/vnd.microsoft.icon') || /\.ico(\?|$)/.test(lower)) {
+    return 'image/x-icon';
+  }
+  if (lower.startsWith('data:image/webp') || /\.webp(\?|$)/.test(lower)) return 'image/webp';
+  if (lower.startsWith('data:image/jpeg') || lower.startsWith('data:image/jpg') || /\.jpe?g(\?|$)/.test(lower)) {
+    return 'image/jpeg';
+  }
+  return 'image/png';
+}
+
+function upsertHeadLink(id: string, rel: string, href: string, type?: string): void {
+  let link = document.getElementById(id) as HTMLLinkElement | null;
+  if (!link) {
+    link = document.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null;
+  }
+  if (!link) {
+    link = document.createElement('link');
+    link.id = id;
+    link.rel = rel;
+    document.head.appendChild(link);
+  }
+  if (link.getAttribute('href') !== href) {
+    link.setAttribute('href', href);
+  }
+  if (type && link.getAttribute('type') !== type) {
+    link.setAttribute('type', type);
+  }
+}
+
+export function applyFaviconToDocument(settings: Partial<SiteSettings>): void {
+  if (typeof document === 'undefined') return;
+  const href =
+    sanitizeFaviconUrl(settings.faviconUrl) ||
+    sanitizeFaviconUrl(settings.govtSealUrl) ||
+    '/images/bd-seal.svg';
+  const mimeType = detectFaviconMimeType(href);
+  upsertHeadLink('site-favicon', 'icon', href, mimeType);
+  upsertHeadLink('site-shortcut-icon', 'shortcut icon', href, mimeType);
+  upsertHeadLink('site-apple-touch-icon', 'apple-touch-icon', href);
 }

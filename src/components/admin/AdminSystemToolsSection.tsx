@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import {
   ADMIN_ACTION_LIST,
   ADMIN_SECTION_LIST,
@@ -93,6 +98,10 @@ export function AdminSystemToolsSection({
   const [loadingDataCounts, setLoadingDataCounts] = useState(false);
   const [wipingKey, setWipingKey] = useState<string | null>(null);
   const [selectedWipeKeys, setSelectedWipeKeys] = useState<string[]>([]);
+  const [bulkDeletingAccounts, setBulkDeletingAccounts] = useState(false);
+
+  const visibleAccountIds = useMemo(() => accounts.map((a) => a.id), [accounts]);
+  const accountSelection = useBulkSelection(visibleAccountIds);
 
   const isMatrixDirty = JSON.stringify(matrix) !== savedMatrixJson;
 
@@ -611,6 +620,26 @@ export function AdminSystemToolsSection({
     }
   }
 
+  async function handleBulkDeleteAccounts() {
+    if (!isSuperAdmin || accountSelection.selectedCount === 0) return;
+    setBulkDeletingAccounts(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: accountSelection.selectedIds,
+        labelBn: 'স্টাফ অ্যাকাউন্ট',
+        getUrl: (id) => `/api/admin/staff-accounts/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        accountSelection.clear();
+        await loadAll();
+        onRefreshDashboard();
+      }
+    } finally {
+      setBulkDeletingAccounts(false);
+    }
+  }
+
   async function handleSaveSecurity(enable: boolean) {
     const res = await fetch('/api/admin/security-settings', {
       method: 'PATCH',
@@ -978,6 +1007,19 @@ export function AdminSystemToolsSection({
           {/* Existing Staff Accounts Table */}
           <div className="card-box overflow-x-auto space-y-3">
             <h3 className="text-sm font-extrabold text-[var(--green-900)]">নিবন্ধিত স্টাফ অ্যাকাউন্টসমূহ</h3>
+            {isSuperAdmin && (
+              <BulkSelectBar
+                totalCount={accounts.length}
+                selectedCount={accountSelection.selectedCount}
+                allSelected={accountSelection.allSelected}
+                onToggleAll={accountSelection.toggleAll}
+                onClear={accountSelection.clear}
+                onDeleteSelected={() => void handleBulkDeleteAccounts()}
+                deleting={bulkDeletingAccounts}
+                labelBn="স্টাফ অ্যাকাউন্ট"
+                compact
+              />
+            )}
             {accounts.length === 0 ? (
               <p className="text-xs text-[var(--muted)] py-6 text-center">
                 কোনো অতিরিক্ত স্টাফ অ্যাকাউন্ট নেই। উপরের ফর্ম থেকে হিসাবরক্ষক, প্রশিক্ষক বা অপারেটর অ্যাকাউন্ট তৈরি করুন।
@@ -986,6 +1028,17 @@ export function AdminSystemToolsSection({
               <table className="w-full text-left text-xs border-collapse min-w-[640px]">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                    {isSuperAdmin && (
+                      <th className="py-2 pr-2 w-8">
+                        <input
+                          type="checkbox"
+                          aria-label="সব স্টাফ অ্যাকাউন্ট নির্বাচন"
+                          checked={accountSelection.allSelected}
+                          onChange={accountSelection.toggleAll}
+                          className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                        />
+                      </th>
+                    )}
                     <th className="py-2 pr-3">ইউজারনেম</th>
                     <th className="py-2 px-3">নাম ও সংযুক্ত প্রোফাইল</th>
                     <th className="py-2 px-3">রোল</th>
@@ -998,7 +1051,18 @@ export function AdminSystemToolsSection({
                     const linkedFac = a.facultyId ? faculty.find((f) => f.id === a.facultyId) : undefined;
                     const assignedIds = a.assignedCourseIds || [];
                     return (
-                    <tr key={a.id}>
+                    <tr key={a.id} className={accountSelection.selectedSet.has(a.id) ? 'bg-[#fff5f4]' : ''}>
+                      {isSuperAdmin && (
+                        <td className="py-2.5 pr-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`${a.username} নির্বাচন`}
+                            checked={accountSelection.selectedSet.has(a.id)}
+                            onChange={() => accountSelection.toggleOne(a.id)}
+                            className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                          />
+                        </td>
+                      )}
                       <td className="py-2.5 pr-3 font-bold text-[var(--green-900)]">{a.username}</td>
                       <td className="py-2.5 px-3">
                         <p className="font-semibold">{a.displayName}</p>

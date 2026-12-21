@@ -2,6 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 import { SHEET_COLGROUPS } from '../../data/bulkDocuments';
 import { exportElementToA4Pdf } from '../../utils/pdfExport';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 import type {
   AdmissionBatch,
   ApplicationRecord,
@@ -101,6 +106,7 @@ export function AdminResultsSection({
   const [singlePublished, setSinglePublished] = useState(true);
   const [singleRemarks, setSingleRemarks] = useState('');
   const [savingSingle, setSavingSingle] = useState(false);
+  const [bulkDeletingMarks, setBulkDeletingMarks] = useState(false);
 
   // Result sheet generator controls
   const [sheetBatchFilter, setSheetBatchFilter] = useState('all');
@@ -146,6 +152,15 @@ export function AdminResultsSection({
       return true;
     });
   }, [applications, entryScope, selectedEntryBatch, entryCourseFilter, entrySearch]);
+
+  const visibleSavedMarkIds = useMemo(
+    () =>
+      filteredTrainees
+        .map((a) => marksByRef.get(a.ref.toUpperCase())?.id)
+        .filter((id): id is string => Boolean(id)),
+    [filteredTrainees, marksByRef]
+  );
+  const markSelection = useBulkSelection(visibleSavedMarkIds);
 
   useEffect(() => {
     const initial: Record<string, DraftMarkRow> = {};
@@ -328,6 +343,25 @@ export function AdminResultsSection({
       headers: { Authorization: `Bearer ${token}` },
     });
     await onRefresh();
+  }
+
+  async function handleBulkDeleteMarks() {
+    if (markSelection.selectedCount === 0) return;
+    setBulkDeletingMarks(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: markSelection.selectedIds,
+        labelBn: 'নম্বর রেকর্ড',
+        getUrl: (id) => `/api/admin/marks/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        markSelection.clear();
+        await onRefresh();
+      }
+    } finally {
+      setBulkDeletingMarks(false);
+    }
   }
 
   // Result sheet rows
@@ -771,6 +805,18 @@ export function AdminResultsSection({
             </div>
           </div>
 
+          <BulkSelectBar
+            totalCount={visibleSavedMarkIds.length}
+            selectedCount={markSelection.selectedCount}
+            allSelected={markSelection.allSelected}
+            onToggleAll={markSelection.toggleAll}
+            onClear={markSelection.clear}
+            onDeleteSelected={() => void handleBulkDeleteMarks()}
+            deleting={bulkDeletingMarks}
+            labelBn="নম্বর রেকর্ড"
+            compact
+          />
+
           {/* Spreadsheet Mark Entry Table */}
           {filteredTrainees.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--muted)] border border-dashed border-[var(--line)] rounded-xl">
@@ -781,6 +827,16 @@ export function AdminResultsSection({
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-xs text-[var(--muted)]">
+                    <th className="py-2 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সকল সংরক্ষিত নম্বর নির্বাচন"
+                        disabled={visibleSavedMarkIds.length === 0}
+                        checked={markSelection.allSelected}
+                        onChange={markSelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer disabled:opacity-40"
+                      />
+                    </th>
                     <th className="py-2 pr-2 whitespace-nowrap">রোল</th>
                     <th className="py-2 px-2">প্রশিক্ষণার্থী</th>
                     <th className="py-2 px-2 text-center whitespace-nowrap">লিখিত (৩০)</th>
@@ -798,6 +854,7 @@ export function AdminResultsSection({
                   {filteredTrainees.map((app) => {
                     const d = getDraft(app);
                     const savedRecord = marksByRef.get(app.ref.toUpperCase());
+                    const isSelected = Boolean(savedRecord && markSelection.selectedSet.has(savedRecord.id));
                     const outcome = computeOutcome(
                       d.writtenMarks,
                       d.practicalMarks,
@@ -806,7 +863,20 @@ export function AdminResultsSection({
                     );
 
                     return (
-                      <tr key={app.ref} className="hover:bg-[#fafbf9]">
+                      <tr key={app.ref} className={isSelected ? 'bg-[#fff5f4]' : 'hover:bg-[#fafbf9]'}>
+                        <td className="py-2.5 pr-2">
+                          {savedRecord ? (
+                            <input
+                              type="checkbox"
+                              aria-label={`${app.ref} নম্বর নির্বাচন`}
+                              checked={isSelected}
+                              onChange={() => markSelection.toggleOne(savedRecord.id)}
+                              className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                            />
+                          ) : (
+                            <span className="inline-block w-4" />
+                          )}
+                        </td>
                         <td className="py-2.5 pr-2 font-extrabold text-[var(--green-900)] tabular-nums whitespace-nowrap">
                           {app.ref}
                         </td>

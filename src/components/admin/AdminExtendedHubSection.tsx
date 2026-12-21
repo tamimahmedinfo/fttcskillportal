@@ -12,6 +12,11 @@ import type {
   NoticeTargetType,
 } from '../../types';
 import { exportElementToA4Pdf } from '../../utils/pdfExport';
+import {
+  BulkSelectBar,
+  confirmAndRunBulkDelete,
+  useBulkSelection,
+} from './BulkSelectBar';
 
 interface Props {
   token: string;
@@ -85,6 +90,9 @@ export function AdminExtendedHubSection({
   const [emSubject, setEmSubject] = useState('');
   const [emBody, setEmBody] = useState('');
   const [emType, setEmType] = useState<EmailLogRecord['eventType']>('admission_confirm');
+  const [bulkDeletingNotices, setBulkDeletingNotices] = useState(false);
+  const [bulkDeletingEvents, setBulkDeletingEvents] = useState(false);
+  const [bulkDeletingAlumni, setBulkDeletingAlumni] = useState(false);
 
   const authHeaders = useMemo(
     () => ({
@@ -303,8 +311,36 @@ export function AdminExtendedHubSection({
   };
 
   const handleDeleteNotice = async (id: string) => {
-    await fetch(`/api/admin/notices/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'নোটিশটি মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    await fetch(`/api/admin/notices/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     onRefresh();
+  };
+
+  const handleBulkDeleteNotices = async () => {
+    if (noticeSelection.selectedCount === 0) return;
+    setBulkDeletingNotices(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: noticeSelection.selectedIds,
+        labelBn: 'নোটিশ',
+        getUrl: (id) => `/api/admin/notices/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        noticeSelection.clear();
+        onRefresh();
+      }
+    } finally {
+      setBulkDeletingNotices(false);
+    }
   };
 
   const handleCreateEvent = async (e: React.FormEvent) => {
@@ -335,10 +371,38 @@ export function AdminExtendedHubSection({
   };
 
   const handleDeleteEvent = async (id: string) => {
-    const res = await fetch(`/api/admin/events/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'ইভেন্টটি মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/events/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) {
       const json = (await res.json()) as { events?: EventCalendarItem[] };
       setEvents(json.events || []);
+    }
+  };
+
+  const handleBulkDeleteEvents = async () => {
+    if (eventSelection.selectedCount === 0) return;
+    setBulkDeletingEvents(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: eventSelection.selectedIds,
+        labelBn: 'ইভেন্ট',
+        getUrl: (id) => `/api/admin/events/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        eventSelection.clear();
+        await loadAuxData();
+      }
+    } finally {
+      setBulkDeletingEvents(false);
     }
   };
 
@@ -387,10 +451,38 @@ export function AdminExtendedHubSection({
   };
 
   const handleDeleteAlumni = async (id: string) => {
-    const res = await fetch(`/api/admin/alumni/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    const confirm = await Swal.fire({
+      icon: 'warning',
+      title: 'অ্যালামনাই রেকর্ড মুছে ফেলবেন?',
+      showCancelButton: true,
+      confirmButtonText: 'হ্যাঁ, মুছুন',
+      cancelButtonText: 'বাতিল',
+      confirmButtonColor: '#b42318',
+    });
+    if (!confirm.isConfirmed) return;
+    const res = await fetch(`/api/admin/alumni/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) {
       const json = (await res.json()) as { alumni?: AlumniRecord[] };
       setAlumni(json.alumni || []);
+    }
+  };
+
+  const handleBulkDeleteAlumni = async () => {
+    if (alumniSelection.selectedCount === 0) return;
+    setBulkDeletingAlumni(true);
+    try {
+      const result = await confirmAndRunBulkDelete({
+        token,
+        ids: alumniSelection.selectedIds,
+        labelBn: 'অ্যালামনাই রেকর্ড',
+        getUrl: (id) => `/api/admin/alumni/${encodeURIComponent(id)}`,
+      });
+      if (!result.cancelled && result.deletedCount > 0) {
+        alumniSelection.clear();
+        await loadAuxData();
+      }
+    } finally {
+      setBulkDeletingAlumni(false);
     }
   };
 
@@ -436,6 +528,15 @@ export function AdminExtendedHubSection({
         a.courseName.toLowerCase().includes(q)
     );
   }, [alumni, alQuery]);
+
+  const visibleNoticeIds = useMemo(() => notices.map((n) => n.id), [notices]);
+  const noticeSelection = useBulkSelection(visibleNoticeIds);
+
+  const visibleEventIds = useMemo(() => events.map((e) => e.id), [events]);
+  const eventSelection = useBulkSelection(visibleEventIds);
+
+  const visibleAlumniIds = useMemo(() => filteredAlumni.map((a) => a.id), [filteredAlumni]);
+  const alumniSelection = useBulkSelection(visibleAlumniIds);
 
   return (
     <div className="space-y-4">
@@ -676,10 +777,36 @@ export function AdminExtendedHubSection({
             </div>
           </form>
 
-          <div className="bg-white border border-[var(--line)] rounded-2xl p-5 space-y-2">
+          <div className="bg-white border border-[var(--line)] rounded-2xl p-5 space-y-2.5">
+            <BulkSelectBar
+              totalCount={notices.length}
+              selectedCount={noticeSelection.selectedCount}
+              allSelected={noticeSelection.allSelected}
+              onToggleAll={noticeSelection.toggleAll}
+              onClear={noticeSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteNotices()}
+              deleting={bulkDeletingNotices}
+              labelBn="নোটিশ"
+              compact
+            />
             {notices.map((n) => (
-              <div key={n.id} className="p-3 rounded-xl border border-[var(--line)] flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-1">
+              <div
+                key={n.id}
+                className={`p-3 rounded-xl border flex flex-wrap items-start justify-between gap-2 ${
+                  noticeSelection.selectedSet.has(n.id)
+                    ? 'bg-[#fff5f4] border-[#f4c3bd]'
+                    : 'border-[var(--line)]'
+                }`}
+              >
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <input
+                    type="checkbox"
+                    aria-label="নোটিশ নির্বাচন"
+                    checked={noticeSelection.selectedSet.has(n.id)}
+                    onChange={() => noticeSelection.toggleOne(n.id)}
+                    className="mt-0.5 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                  />
+                  <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
                     {n.emergency && <span className="px-2 py-0.5 rounded bg-red-100 text-red-800">জরুরি</span>}
                     {n.important && !n.emergency && <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800">গুরুত্বপূর্ণ</span>}
@@ -697,6 +824,7 @@ export function AdminExtendedHubSection({
                       <i className="bi bi-paperclip" aria-hidden="true"></i> {n.attachmentName}
                     </a>
                   )}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -730,24 +858,53 @@ export function AdminExtendedHubSection({
             <button type="submit" className="btn-primary text-xs px-4 py-2">ইভেন্ট সংরক্ষণ করুন</button>
           </form>
 
-          <div className="bg-white border border-[var(--line)] rounded-2xl p-5 grid md:grid-cols-2 gap-3">
-            {events.map((ev) => (
-              <div key={ev.id} className="p-3.5 rounded-xl border border-[var(--line)] flex justify-between gap-3">
-                <div className="space-y-1">
-                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-[#edf4eb] text-[var(--green-900)]">{ev.category}</span>
-                  <p className="text-xs font-extrabold text-[var(--ink)]">{ev.title}</p>
-                  <p className="text-[11px] text-[var(--muted)]">{ev.eventDate} {ev.eventTime ? `· ${ev.eventTime}` : ''} {ev.location ? `· ${ev.location}` : ''}</p>
-                  {ev.description && <p className="text-[11px] text-[#374151]">{ev.description}</p>}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteEvent(ev.id)}
-                  className="self-start text-[11px] text-red-700 bg-red-50 border border-red-200 px-2 py-1 rounded-lg cursor-pointer"
+          <div className="bg-white border border-[var(--line)] rounded-2xl p-5 space-y-3">
+            <BulkSelectBar
+              totalCount={events.length}
+              selectedCount={eventSelection.selectedCount}
+              allSelected={eventSelection.allSelected}
+              onToggleAll={eventSelection.toggleAll}
+              onClear={eventSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteEvents()}
+              deleting={bulkDeletingEvents}
+              labelBn="ইভেন্ট"
+              compact
+            />
+            <div className="grid md:grid-cols-2 gap-3">
+              {events.map((ev) => (
+                <div
+                  key={ev.id}
+                  className={`p-3.5 rounded-xl border flex justify-between gap-3 ${
+                    eventSelection.selectedSet.has(ev.id)
+                      ? 'bg-[#fff5f4] border-[#f4c3bd]'
+                      : 'border-[var(--line)]'
+                  }`}
                 >
-                  মুছুন
-                </button>
-              </div>
-            ))}
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      aria-label={`${ev.title} নির্বাচন`}
+                      checked={eventSelection.selectedSet.has(ev.id)}
+                      onChange={() => eventSelection.toggleOne(ev.id)}
+                      className="mt-0.5 w-4 h-4 accent-[var(--green-900)] cursor-pointer shrink-0"
+                    />
+                    <div className="space-y-1 min-w-0">
+                      <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-[#edf4eb] text-[var(--green-900)]">{ev.category}</span>
+                      <p className="text-xs font-extrabold text-[var(--ink)]">{ev.title}</p>
+                      <p className="text-[11px] text-[var(--muted)]">{ev.eventDate} {ev.eventTime ? `· ${ev.eventTime}` : ''} {ev.location ? `· ${ev.location}` : ''}</p>
+                      {ev.description && <p className="text-[11px] text-[#374151]">{ev.description}</p>}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteEvent(ev.id)}
+                    className="self-start text-[11px] text-red-700 bg-red-50 border border-red-200 px-2 py-1 rounded-lg cursor-pointer shrink-0"
+                  >
+                    মুছুন
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -778,12 +935,32 @@ export function AdminExtendedHubSection({
               value={alQuery}
               onChange={(e) => setAlQuery(e.target.value)}
             />
+            <BulkSelectBar
+              totalCount={filteredAlumni.length}
+              selectedCount={alumniSelection.selectedCount}
+              allSelected={alumniSelection.allSelected}
+              onToggleAll={alumniSelection.toggleAll}
+              onClear={alumniSelection.clear}
+              onDeleteSelected={() => void handleBulkDeleteAlumni()}
+              deleting={bulkDeletingAlumni}
+              labelBn="অ্যালামনাই রেকর্ড"
+              compact
+            />
             {filteredAlumni.length === 0 ? (
               <p className="text-xs text-[var(--muted)]">কোনো অ্যালামনাই তথ্য পাওয়া যায়নি।</p>
             ) : (
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[var(--muted)]">
+                    <th className="py-2 pr-2 w-8">
+                      <input
+                        type="checkbox"
+                        aria-label="সব অ্যালামনাই নির্বাচন"
+                        checked={alumniSelection.allSelected}
+                        onChange={alumniSelection.toggleAll}
+                        className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                      />
+                    </th>
                     <th className="py-2 pr-3">রোল ও নাম</th>
                     <th className="py-2 px-3">কোর্স ও বছর</th>
                     <th className="py-2 px-3">কর্মক্ষেত্র ও পদবি</th>
@@ -793,7 +970,16 @@ export function AdminExtendedHubSection({
                 </thead>
                 <tbody className="divide-y divide-[#eef1ec]">
                   {filteredAlumni.map((a) => (
-                    <tr key={a.id}>
+                    <tr key={a.id} className={alumniSelection.selectedSet.has(a.id) ? 'bg-[#fff5f4]' : ''}>
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`${a.nameBn} নির্বাচন`}
+                          checked={alumniSelection.selectedSet.has(a.id)}
+                          onChange={() => alumniSelection.toggleOne(a.id)}
+                          className="w-4 h-4 accent-[var(--green-900)] cursor-pointer"
+                        />
+                      </td>
                       <td className="py-2.5 pr-3 font-bold">{a.nameBn}<span className="block text-[10px] text-[var(--muted)]">{a.traineeRef}</span></td>
                       <td className="py-2.5 px-3">{a.courseName} ({a.graduationYear})</td>
                       <td className="py-2.5 px-3">{a.currentRole} · {a.companyName || '—'}</td>
