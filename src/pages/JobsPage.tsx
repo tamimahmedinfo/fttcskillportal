@@ -16,6 +16,7 @@ import { PortalLoader } from '../components/PortalLoader';
 import { SupportFooter } from '../components/SupportFooter';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { loadCloudJobsAndCirculars } from '../services/firebaseBackend';
+import { sanitizePhoneInput } from '../utils/bengaliText';
 import type {
   EmployerJobRequest,
   JobApplication,
@@ -1074,9 +1075,10 @@ export function JobsPage({
                   type="tel"
                   className="input-clean min-w-0"
                   placeholder="মোবাইল নম্বর (01XXXXXXXXX)"
-                  maxLength={11}
+                  maxLength={16}
+                  inputMode="tel"
                   value={trackMobile}
-                  onChange={(e) => setTrackMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setTrackMobile(sanitizePhoneInput(e.target.value))}
                 />
               </div>
               <input
@@ -1220,7 +1222,7 @@ export function JobsPage({
               <div>
                 <h2 className="card-heading">নিয়োগদাতা কর্নার — কর্মী নিয়োগের বিজ্ঞপ্তি দিন</h2>
                 <p className="card-sub mb-0">
-                  রামু টিটিসি’র দক্ষ চালক, মেকানিক, ইলেকট্রিশিয়ান ও ওয়েল্ডার নিয়োগ দিতে তথ্য পূরণ করুন। প্লেসমেন্ট সেল যাচাই করে বিজ্ঞপ্তিটি প্রকাশ করবে।
+                  ফেঞ্চুগঞ্জ টিটিসি’র দক্ষ চালক, মেকানিক, ইলেকট্রিশিয়ান ও ওয়েল্ডার নিয়োগ দিতে তথ্য পূরণ করুন। প্লেসমেন্ট সেল যাচাই করে বিজ্ঞপ্তিটি প্রকাশ করবে।
                 </p>
               </div>
 
@@ -1258,12 +1260,13 @@ export function JobsPage({
                   <input
                     id="eMob"
                     type="tel"
+                    inputMode="tel"
                     required
-                    maxLength={11}
+                    maxLength={16}
                     placeholder="01XXXXXXXXX"
                     className="form-control"
                     value={empMobile}
-                    onChange={(e) => setEmpMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setEmpMobile(sanitizePhoneInput(e.target.value))}
                   />
                 </div>
                 <div>
@@ -1418,11 +1421,12 @@ export function JobsPage({
               <form onSubmit={(e) => void handleEmployerTrack(e)} className="flex flex-col sm:flex-row gap-3">
                 <input
                   type="tel"
-                  maxLength={11}
+                  inputMode="tel"
+                  maxLength={16}
                   placeholder="মোবাইল নম্বর (01XXXXXXXXX)"
                   className="form-control flex-1"
                   value={empTrackMobile}
-                  onChange={(e) => setEmpTrackMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setEmpTrackMobile(sanitizePhoneInput(e.target.value))}
                 />
                 <button
                   type="submit"

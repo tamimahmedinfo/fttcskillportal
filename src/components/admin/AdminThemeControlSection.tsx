@@ -541,7 +541,7 @@ export function AdminThemeControlSection({
               id="stSupEmail"
               type="email"
               className="form-control"
-              placeholder="info@ramuttc.gov.bd"
+              placeholder="info@fenchuganjttc.gov.bd"
               value={settingsForm.supportEmail || ''}
               onChange={(e) => updateAndPreview({ supportEmail: e.target.value })}
             />
@@ -554,7 +554,7 @@ export function AdminThemeControlSection({
               id="stFooterCopy"
               type="text"
               className="form-control"
-              placeholder="© ২০২৭ কারিগরি প্রশিক্ষণ কেন্দ্র, রামু"
+              placeholder="© ২০২৭ ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র"
               value={settingsForm.footerCopyrightText || ''}
               onChange={(e) => updateAndPreview({ footerCopyrightText: e.target.value })}
             />

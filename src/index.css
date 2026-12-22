@@ -1517,21 +1517,44 @@
 
 .office-sigs {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 10px;
-  margin-top: 12px;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
   padding-top: 4px;
   font-size: 11px;
   font-weight: 700;
 }
 
+.office-sigs-tier-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.office-sigs-tier-bottom {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  margin-top: 2px;
+}
+
 .office-sig-item {
-  min-width: 44mm;
+  min-width: 48mm;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
+}
+
+.office-sig-item-authority {
+  min-width: 56mm;
+  color: #0c3b2e;
+}
+
+.office-sigs .sig-slot-img,
+.office-sigs .sig-slot-spacer {
+  height: 28px;
 }
 
 .office-sig-item span {
@@ -1539,6 +1562,11 @@
   padding-top: 3px;
   width: 100%;
   text-align: center;
+}
+
+.office-sig-item-authority span {
+  border-top: 1.5px solid #0c3b2e;
+  font-weight: 800;
 }
 
 .sig-slot-img {
@@ -1671,23 +1699,41 @@
 }
 
 .signatures {
-  margin-top: 44px;
+  margin-top: 22px;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 10px;
+  flex-direction: column;
+  gap: 14px;
   padding: 0 8px;
 }
 
+.sig-tier-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.sig-tier-bottom {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  margin-top: 4px;
+}
+
 .sign-line {
-  width: 44mm;
+  width: 50mm;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink);
+}
+
+.sign-line-authority {
+  width: 58mm;
+  color: #0c3b2e;
 }
 
 .sign-line-label {
@@ -1695,6 +1741,11 @@
   width: 100%;
   text-align: center;
   padding-top: 5px;
+}
+
+.sign-line-authority .sign-line-label {
+  border-top: 1.5px solid #0c3b2e;
+  font-weight: 800;
 }
 
 .qr-section {
@@ -2126,7 +2177,8 @@
   .bottom-nav,
   .support-footer,
   .swal2-container,
-  button[aria-label="লাইভ সহায়তা চ্যাট খুলুন"] {
+  button[aria-label="সহায়তা ও প্রশ্নোত্তর খুলুন"],
+  button[aria-label="সহায়তা ও প্রশ্নোত্তর বন্ধ করুন"] {
     display: none !important;
   }
   [role="dialog"] {

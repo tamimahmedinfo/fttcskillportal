@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { sanitizeDigitsInput, sanitizePhoneInput } from '../utils/bengaliText';
 import { SimulatedSmsCard } from './SimulatedSmsPreview';
 import { MfsOnlineCheckoutPanel } from './MfsOnlineCheckoutPanel';
 import { MoneyReceiptModal } from './MoneyReceiptModal';
@@ -107,7 +108,7 @@ export function PaymentSimulationModal({
   courseName,
   mobile,
   defaultAmount = 500,
-  instituteName = 'কারিগরি প্রশিক্ষণ কেন্দ্র, রামু',
+  instituteName = 'ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র',
   govtSealUrl = '/images/bd-seal.svg',
   onClose,
   onSuccess,
@@ -456,7 +457,7 @@ export function PaymentSimulationModal({
             {openUtility === 'support' && (
               <>
                 <p className="font-bold text-[#1e293b]">পেমেন্ট গেটওয়ে সাপোর্ট ডেস্ক</p>
-                <p className="tabular-nums">হেল্পলাইন: ০১৮১২-৩৪৫৬৭৮ · ইমেইল: ttcramu.bd@gmail.com</p>
+                <p className="tabular-nums">হেল্পলাইন: ০১৮১২-৩৪৫৬৭৮ · ইমেইল: fenchuganjttc.bd@gmail.com</p>
               </>
             )}
             {openUtility === 'faq' && (
@@ -649,7 +650,7 @@ export function PaymentSimulationModal({
                         maxLength={4}
                         className="w-full px-3 py-2.5 pr-9 rounded-lg border border-[#cbd5e1] text-sm font-semibold tabular-nums text-[#1e293b] focus:outline-none focus:border-[#3b71ca]"
                         value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        onChange={(e) => setCardCvv(sanitizeDigitsInput(e.target.value, 4))}
                       />
                       <i
                         className="bi bi-credit-card-2-back text-[#64748b] absolute right-3 text-base pointer-events-none"
@@ -782,15 +783,14 @@ export function PaymentSimulationModal({
                         <input
                           id="gwWalletNum"
                           type="tel"
-                          maxLength={11}
-                          inputMode="numeric"
+                          maxLength={16}
+                          inputMode="tel"
                           placeholder="01XXXXXXXXX"
                           className="w-full px-3 py-2.5 rounded-lg border border-[#cbd5e1] text-sm font-bold tabular-nums text-[#1e293b] focus:outline-none focus:border-[#3b71ca]"
                           value={walletMobile}
-                          onChange={(e) => setWalletMobile(e.target.value.replace(/\D/g, ''))}
+                          onChange={(e) => setWalletMobile(sanitizePhoneInput(e.target.value))}
                         />
                       </div>
-
                       <div>
                         <label className="form-label text-xs" htmlFor="gwWalletOtp">
                           Verification OTP / Demo PIN <span className="req">*</span>
@@ -803,7 +803,7 @@ export function PaymentSimulationModal({
                           placeholder="4-6 digit OTP"
                           className="w-full px-3 py-2.5 rounded-lg border border-[#cbd5e1] text-sm font-bold tabular-nums text-[#1e293b] focus:outline-none focus:border-[#3b71ca]"
                           value={walletOtp}
-                          onChange={(e) => setWalletOtp(e.target.value.replace(/\D/g, ''))}
+                          onChange={(e) => setWalletOtp(sanitizeDigitsInput(e.target.value, 6))}
                         />
                         <p className="text-[11px] text-[#64748b] mt-1">
                           ডেমো OTP আগে থেকেই বসানো আছে; নিচের PAY বাটনে ক্লিক করলেই লেনদেন সম্পন্ন ও SMS পাঠানো হবে।
@@ -884,7 +884,7 @@ export function PaymentSimulationModal({
                         <input
                           id="gwBankUid"
                           type="text"
-                          placeholder="e.g. ramu.user99 বা A/C-4412"
+                          placeholder="e.g. fenchuganj.user99 বা A/C-4412"
                           className="w-full px-3 py-2.5 rounded-lg border border-[#cbd5e1] text-sm font-semibold text-[#1e293b] focus:outline-none focus:border-[#3b71ca]"
                           value={bankUserId}
                           onChange={(e) => setBankUserId(e.target.value)}
@@ -898,12 +898,12 @@ export function PaymentSimulationModal({
                         <input
                           id="gwBankMob"
                           type="tel"
-                          maxLength={11}
-                          inputMode="numeric"
+                          maxLength={16}
+                          inputMode="tel"
                           placeholder="01XXXXXXXXX"
                           className="w-full px-3 py-2.5 rounded-lg border border-[#cbd5e1] text-sm font-bold tabular-nums text-[#1e293b] focus:outline-none focus:border-[#3b71ca]"
                           value={bankRefMobile}
-                          onChange={(e) => setBankRefMobile(e.target.value.replace(/\D/g, ''))}
+                          onChange={(e) => setBankRefMobile(sanitizePhoneInput(e.target.value))}
                         />
                       </div>
                     </div>

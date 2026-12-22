@@ -15,6 +15,7 @@ import { useSiteSettings } from '../hooks/useSiteSettings';
 import { getStudentAuthToken } from '../hooks/useStudentSession';
 import { getAdminAuthToken } from '../utils/adminAuth';
 import { verifyPublicCertificateInCloud } from '../services/firebaseBackend';
+import { sanitizePhoneInput } from '../utils/bengaliText';
 import { exportElementToA4Pdf } from '../utils/pdfExport';
 import type {
   AdmissionExamResultRecord,
@@ -250,7 +251,7 @@ export function ResultsPage({
     try {
       await exportElementToA4Pdf({
         element: noticeSheetRef.current,
-        filename: `RamuTTC-Admission-Result-${activeNotice.id}.pdf`,
+        filename: `FenchuganjTTC-Admission-Result-${activeNotice.id}.pdf`,
         orientation: 'portrait',
         marginMm: 0,
         fitSinglePageIfClose: true,
@@ -402,11 +403,12 @@ export function ResultsPage({
                   />
                   <input
                     type="tel"
-                    maxLength={11}
+                    inputMode="tel"
+                    maxLength={16}
                     className="form-control min-w-0 tabular-nums"
                     placeholder="নিবন্ধিত মোবাইল (01XXXXXXXXX)"
                     value={admMobile}
-                    onChange={(e) => setAdmMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setAdmMobile(sanitizePhoneInput(e.target.value))}
                   />
                   <button
                     type="submit"
@@ -603,11 +605,12 @@ export function ResultsPage({
                 />
                 <input
                   type="tel"
-                  maxLength={11}
+                  inputMode="tel"
+                  maxLength={16}
                   className="form-control min-w-0 tabular-nums"
                   placeholder="নিবন্ধিত মোবাইল (01XXXXXXXXX)"
                   value={courseMobile}
-                  onChange={(e) => setCourseMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setCourseMobile(sanitizePhoneInput(e.target.value))}
                 />
                 <button
                   type="submit"

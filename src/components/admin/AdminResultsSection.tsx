@@ -411,7 +411,7 @@ export function AdminResultsSection({
     try {
       await exportElementToA4Pdf({
         element: resultSheetRef.current,
-        filename: `RamuTTC-ResultSheet-${sheetDate}.pdf`,
+        filename: `FenchuganjTTC-ResultSheet-${sheetDate}.pdf`,
         orientation: sheetOrientation,
         marginMm: 0,
         fitSinglePageIfClose: true,
@@ -729,7 +729,7 @@ export function AdminResultsSection({
               </button>
               <button
                 type="button"
-                onClick={() => exportMarksCsv(marks, 'ramuttc-marks')}
+                onClick={() => exportMarksCsv(marks, 'fenchuganjttc-marks')}
                 className="px-3 py-2 rounded-xl border border-[var(--line)] bg-white text-xs font-bold text-[var(--green-900)] cursor-pointer whitespace-nowrap"
               >
                 <i className="bi bi-filetype-csv" aria-hidden="true"></i> CSV
@@ -1036,7 +1036,7 @@ export function AdminResultsSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => exportMarksCsv(sheetMarks, 'ramuttc-result-sheet')}
+                  onClick={() => exportMarksCsv(sheetMarks, 'fenchuganjttc-result-sheet')}
                   className="px-3.5 py-2 rounded-xl border border-[var(--line)] bg-white text-xs font-bold text-[var(--green-900)] cursor-pointer whitespace-nowrap"
                 >
                   <i className="bi bi-filetype-csv" aria-hidden="true"></i> CSV

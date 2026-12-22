@@ -167,7 +167,7 @@ export function AdminAdmissionResultsSection({
   );
   const [noticeContactLine, setNoticeContactLine] = useState(
     admissionNotices[0]?.officeContactLine ||
-      'ওয়েব: www.ttc.ramu.coxsbazar.gov.bd, ফেসবুক: fb.com/ramuttccox'
+      'ওয়েব: www.fenchuganjttc.gov.bd, ফেসবুক: fb.com/fenchuganjttc'
   );
   const [noticeSlogan1, setNoticeSlogan1] = useState(
     admissionNotices[0]?.leftSloganLine1 || 'দক্ষতা নিয়ে যাবো বিদেশ'
@@ -219,7 +219,7 @@ export function AdminAdmissionResultsSection({
   const [sheetOrientation, setSheetOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const [sheetTitle, setSheetTitle] = useState('');
   const [sheetDate, setSheetDate] = useState(() => getTodayDateISO());
-  const [sheetCommittee, setSheetCommittee] = useState('ভর্তি পরীক্ষা ও বাছাই কমিটি, রামু টিটিসি');
+  const [sheetCommittee, setSheetCommittee] = useState('ভর্তি পরীক্ষা ও বাছাই কমিটি, ফেঞ্চুগঞ্জ টিটিসি');
   const [generatingPdf, setGeneratingPdf] = useState(false);
   const resultSheetRef = useRef<HTMLDivElement | null>(null);
 
@@ -640,7 +640,7 @@ export function AdminAdmissionResultsSection({
     try {
       await exportElementToA4Pdf({
         element: resultSheetRef.current,
-        filename: `RamuTTC-Admission-Result-Sheet-${sheetDate}.pdf`,
+        filename: `FenchuganjTTC-Admission-Result-Sheet-${sheetDate}.pdf`,
         orientation: sheetOrientation,
         marginMm: 0,
         fitSinglePageIfClose: true,
@@ -968,7 +968,7 @@ export function AdminAdmissionResultsSection({
     try {
       await exportElementToA4Pdf({
         element: noticeSheetRef.current,
-        filename: `RamuTTC-Official-Admission-Result-${getTodayDateISO()}.pdf`,
+        filename: `FenchuganjTTC-Official-Admission-Result-${getTodayDateISO()}.pdf`,
         orientation: 'portrait',
         marginMm: 0,
         fitSinglePageIfClose: true,
@@ -1261,7 +1261,7 @@ export function AdminAdmissionResultsSection({
               </button>
               <button
                 type="button"
-                onClick={() => exportCsv(admissionResults, 'ramuttc-admission-results')}
+                onClick={() => exportCsv(admissionResults, 'fenchuganjttc-admission-results')}
                 className="px-3 py-2 rounded-xl border border-[var(--line)] bg-white text-xs font-bold text-[var(--green-900)] cursor-pointer whitespace-nowrap"
               >
                 <i className="bi bi-filetype-csv" aria-hidden="true"></i> CSV
@@ -1575,7 +1575,7 @@ export function AdminAdmissionResultsSection({
                 </button>
                 <button
                   type="button"
-                  onClick={() => exportCsv(sheetRows, 'ramuttc-admission-merit-sheet')}
+                  onClick={() => exportCsv(sheetRows, 'fenchuganjttc-admission-merit-sheet')}
                   className="px-3.5 py-2 rounded-xl border border-[var(--line)] bg-white text-xs font-bold text-[var(--green-900)] cursor-pointer whitespace-nowrap"
                 >
                   <i className="bi bi-filetype-csv" aria-hidden="true"></i> CSV

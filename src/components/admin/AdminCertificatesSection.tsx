@@ -516,7 +516,7 @@ export function AdminCertificatesSection({
               type="button"
               onClick={() =>
                 onDownloadCsv(
-                  `ramuttc-certificates-${getTodayDateISO()}.csv`,
+                  `fenchuganjttc-certificates-${getTodayDateISO()}.csv`,
                   [
                     'Certificate No',
                     'Roll',

@@ -4,6 +4,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
@@ -16,7 +18,8 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { DEFAULT_SITE_SETTINGS } from '../data/defaultSettings';
 import {
   ADMIN_EMAIL,
   FIREBASE_CONFIG,
@@ -32,7 +35,17 @@ import {
   truncStr,
   type ConnectionCheckStatus,
 } from '../lib/firebase';
-import type { AdminRoleType } from '../types';
+import type { AdminRoleType, SiteSettings } from '../types';
+import {
+  SETTINGS_UPDATED_EVENT,
+  SITE_SETTINGS_CACHE_KEY,
+  mergeSiteSettings,
+  readSiteSettingsCache,
+  removeSiteSettingsCache,
+  stripInlineDataUrls,
+  writeSiteSettingsCache,
+  type SiteSettingsSource,
+} from '../utils/siteSettingsCache';
 
 interface FirebaseContextValue {
   user: User | null;
@@ -44,6 +57,15 @@ interface FirebaseContextValue {
   connectionStatus: ConnectionCheckStatus;
   projectId: string;
   databaseId: string;
+  siteSettings: SiteSettings;
+  siteSettingsReady: boolean;
+  siteSettingsSource: SiteSettingsSource;
+  updateSiteSettingsCache: (
+    next: Partial<SiteSettings>,
+    source?: Exclude<SiteSettingsSource, 'default' | 'cache'>
+  ) => void;
+  refreshSiteSettings: () => Promise<void>;
+  clearSiteSettingsCache: () => void;
   signInWithGoogle: () => Promise<User | null>;
   signInWithGoogleResult: () => Promise<{ user: User | null; error?: string; cancelled?: boolean }>;
   signInWithEmail: (email: string, password: string) => Promise<{ user: User | null; error?: string }>;
@@ -106,6 +128,97 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionCheckStatus>('checking');
 
+  const initialCache = useMemo(
+    () => readSiteSettingsCache(FIREBASE_CONFIG.projectId, FIREBASE_CONFIG.firestoreDatabaseId),
+    []
+  );
+  const cachedSettingsRef = useRef<Partial<SiteSettings> | null>(initialCache.settings);
+  const serverSettingsRef = useRef<Partial<SiteSettings> | null>(null);
+  const cloudSettingsRef = useRef<Partial<SiteSettings> | null>(null);
+
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() =>
+    mergeSiteSettings(DEFAULT_SITE_SETTINGS, initialCache.settings)
+  );
+  const [siteSettingsReady, setSiteSettingsReady] = useState<boolean>(() =>
+    Boolean(initialCache.settings)
+  );
+  const [siteSettingsSource, setSiteSettingsSource] = useState<SiteSettingsSource>(() =>
+    initialCache.settings ? 'cache' : 'default'
+  );
+
+  const applyAndPersistSettings = useCallback(
+    (source: SiteSettingsSource, persist = true) => {
+      let merged = mergeSiteSettings(DEFAULT_SITE_SETTINGS, cachedSettingsRef.current);
+      if (serverSettingsRef.current) {
+        merged = mergeSiteSettings(merged, serverSettingsRef.current);
+      }
+      // Skip empty strings from cloud payload so stripped inline data: URLs remain intact
+      if (cloudSettingsRef.current) {
+        merged = mergeSiteSettings(merged, cloudSettingsRef.current, true);
+      }
+      setSiteSettings(merged);
+      setSiteSettingsSource(source);
+      setSiteSettingsReady(true);
+      if (persist) {
+        cachedSettingsRef.current = merged;
+        writeSiteSettingsCache(
+          merged,
+          FIREBASE_CONFIG.projectId,
+          FIREBASE_CONFIG.firestoreDatabaseId,
+          source
+        );
+      }
+    },
+    []
+  );
+
+  const updateSiteSettingsCache = useCallback(
+    (
+      next: Partial<SiteSettings>,
+      source: Exclude<SiteSettingsSource, 'default' | 'cache'> = 'local'
+    ) => {
+      const merged = mergeSiteSettings(DEFAULT_SITE_SETTINGS, next);
+      serverSettingsRef.current = merged;
+      // Align cloud mirror immediately so changed/cleared fields don't bounce before snapshot echoes
+      cloudSettingsRef.current = stripInlineDataUrls(merged);
+      cachedSettingsRef.current = merged;
+      setSiteSettings(merged);
+      setSiteSettingsSource(source);
+      setSiteSettingsReady(true);
+      writeSiteSettingsCache(
+        merged,
+        FIREBASE_CONFIG.projectId,
+        FIREBASE_CONFIG.firestoreDatabaseId,
+        source
+      );
+    },
+    []
+  );
+
+  const refreshSiteSettings = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetch('/api/site-settings');
+      const json = (await res.json()) as { settings?: SiteSettings };
+      if (json.settings && typeof json.settings === 'object') {
+        serverSettingsRef.current = mergeSiteSettings(DEFAULT_SITE_SETTINGS, json.settings);
+        applyAndPersistSettings(cloudSettingsRef.current ? 'cloud' : 'server', true);
+      } else {
+        setSiteSettingsReady(true);
+      }
+    } catch {
+      setSiteSettingsReady(true);
+    }
+  }, [applyAndPersistSettings]);
+
+  const clearSiteSettingsCache = useCallback(() => {
+    removeSiteSettingsCache();
+    cachedSettingsRef.current = null;
+    serverSettingsRef.current = null;
+    cloudSettingsRef.current = null;
+    setSiteSettings(DEFAULT_SITE_SETTINGS);
+    setSiteSettingsSource('default');
+  }, []);
+
   useEffect(() => {
     let active = true;
     testConnection().then((status) => {
@@ -115,6 +228,73 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    // 1. Live Firestore subscription (single listener for the whole app)
+    let unsubscribeSettings: (() => void) | null = null;
+    try {
+      unsubscribeSettings = onSnapshot(
+        doc(db, 'portalSettings', 'site'),
+        (snap) => {
+          if (!active || !snap.exists()) return;
+          const data = snap.data() as { payload?: Partial<SiteSettings> };
+          if (data?.payload && typeof data.payload === 'object') {
+            cloudSettingsRef.current = data.payload;
+            applyAndPersistSettings('cloud', true);
+          }
+        },
+        () => {
+          if (active) setSiteSettingsReady(true);
+        }
+      );
+    } catch {
+      if (active) setSiteSettingsReady(true);
+    }
+
+    // 2. Fetch server settings for inline data: assets (logo/favicon/signatures) and fallback
+    void refreshSiteSettings();
+
+    // 3. Same-tab admin save updates
+    const handleLocalUpdate = (ev: Event) => {
+      const custom = ev as CustomEvent<SiteSettings>;
+      if (custom.detail && typeof custom.detail === 'object') {
+        updateSiteSettingsCache(custom.detail, 'local');
+      } else {
+        void refreshSiteSettings();
+      }
+    };
+
+    // 4. Cross-tab cache synchronization
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.key !== SITE_SETTINGS_CACHE_KEY || !active) return;
+      if (!ev.newValue) {
+        cachedSettingsRef.current = null;
+        return;
+      }
+      const refreshed = readSiteSettingsCache(
+        FIREBASE_CONFIG.projectId,
+        FIREBASE_CONFIG.firestoreDatabaseId
+      );
+      if (refreshed.settings) {
+        cachedSettingsRef.current = refreshed.settings;
+        setSiteSettings(mergeSiteSettings(DEFAULT_SITE_SETTINGS, refreshed.settings));
+        setSiteSettingsSource('cache');
+        setSiteSettingsReady(true);
+      }
+    };
+
+    window.addEventListener(SETTINGS_UPDATED_EVENT, handleLocalUpdate);
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      active = false;
+      unsubscribeSettings?.();
+      window.removeEventListener(SETTINGS_UPDATED_EVENT, handleLocalUpdate);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [applyAndPersistSettings, refreshSiteSettings, updateSiteSettingsCache]);
 
   useEffect(() => {
     let mounted = true;
@@ -324,6 +504,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         connectionStatus,
         projectId: FIREBASE_CONFIG.projectId,
         databaseId: FIREBASE_CONFIG.firestoreDatabaseId,
+        siteSettings,
+        siteSettingsReady,
+        siteSettingsSource,
+        updateSiteSettingsCache,
+        refreshSiteSettings,
+        clearSiteSettingsCache,
         signInWithGoogle,
         signInWithGoogleResult,
         signInWithEmail,

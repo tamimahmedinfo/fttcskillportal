@@ -15,7 +15,7 @@ function sanitizeClickUrl(rawUrl) {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'টিটিসি রামু পোর্টাল',
+    title: 'ফেঞ্চুগঞ্জ টিটিসি পোর্টাল',
     body: 'আপনার জন্য নতুন একটি বিজ্ঞপ্তি রয়েছে।',
     url: '/',
     tag: 'ttc-portal-alert',

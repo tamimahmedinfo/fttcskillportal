@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { sanitizePhoneInput } from '../../utils/bengaliText';
 import Swal from 'sweetalert2';
 import { SimulatedSmsModal } from '../SimulatedSmsPreview';
 import { PaymentReconciliationWidget } from './PaymentReconciliationWidget';
@@ -32,19 +33,19 @@ interface AdminSmsPaymentSectionProps {
 
 const DEFAULT_CONFIG: SmsAutomationConfig = {
   enabled: true,
-  senderId: 'RAMU-TTC',
+  senderId: 'FENCHUGANJ-TTC',
   autoOnApply: true,
   autoOnAdmissionSelected: true,
   autoOnMeritPublished: true,
   autoOnPaymentConfirmed: true,
   applyTemplate:
-    'অভিনন্দন {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।',
+    'অভিনন্দন {name}! ফেঞ্চুগঞ্জ টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।',
   selectedTemplate:
-    'সুখবর {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।',
+    'সুখবর {name}! ফেঞ্চুগঞ্জ টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।',
   meritTemplate:
     'অভিনন্দন {name}! {course} ভর্তি পরীক্ষার মেধাতালিকায় আপনি নির্বাচিত (মেধাক্রম #{meritRank}) হয়েছেন। রোল: {ref}। দ্রুত ভর্তি প্রক্রিয়া সম্পন্ন করুন।',
   paymentTemplate:
-    'রামু টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।',
+    'ফেঞ্চুগঞ্জ টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।',
 };
 
 export function AdminSmsPaymentSection({
@@ -490,7 +491,7 @@ export function AdminSmsPaymentSection({
             type="button"
             onClick={() =>
               onDownloadCsv(
-                'RamuTTC-SMS-Simulation-Logs.csv',
+                'FenchuganjTTC-SMS-Simulation-Logs.csv',
                 ['SMS ID', 'রোল', 'নাম', 'মোবাইল', 'ইভেন্ট', 'স্ট্যাটাস', 'সময়', 'বার্তা'],
                 filteredSms.map((s) => [
                   s.smsId,
@@ -774,11 +775,12 @@ export function AdminSmsPaymentSection({
                   <input
                     id="admPayMob"
                     type="tel"
-                    maxLength={11}
+                    inputMode="tel"
+                    maxLength={16}
                     placeholder="01XXXXXXXXX"
                     className="form-control tabular-nums"
                     value={payPayerMobile}
-                    onChange={(e) => setPayPayerMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setPayPayerMobile(sanitizePhoneInput(e.target.value))}
                   />
                 </div>
                 <div>
@@ -1023,12 +1025,13 @@ export function AdminSmsPaymentSection({
                   <input
                     id="smsCustMob"
                     type="tel"
-                    maxLength={11}
+                    inputMode="tel"
+                    maxLength={16}
                     required
                     placeholder="01XXXXXXXXX"
                     className="form-control tabular-nums"
                     value={customMobile}
-                    onChange={(e) => setCustomMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setCustomMobile(sanitizePhoneInput(e.target.value))}
                   />
                 </div>
                 <div>

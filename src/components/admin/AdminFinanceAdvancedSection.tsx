@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { sanitizePhoneInput } from '../../utils/bengaliText';
 import {
   Bar,
   BarChart,
@@ -741,10 +742,12 @@ export function AdminFinanceAdvancedSection({
                 <input
                   id="mrcMob"
                   type="tel"
+                  inputMode="tel"
+                  maxLength={16}
                   className="form-control tabular-nums"
                   placeholder="01XXXXXXXXX"
                   value={genMobile}
-                  onChange={(e) => setGenMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setGenMobile(sanitizePhoneInput(e.target.value))}
                 />
               </div>
               <div>

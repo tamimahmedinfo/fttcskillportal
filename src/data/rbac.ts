@@ -7,6 +7,7 @@ export type AdminSectionId =
   | 'student_users'
   | 'admission_results'
   | 'attendance_sheets'
+  | 'monthly_registers'
   | 'bulk_docs'
   | 'results'
   | 'id_cards'
@@ -16,6 +17,7 @@ export type AdminSectionId =
   | 'internal_mail'
   | 'sms_payments'
   | 'finance_advanced'
+  | 'receipt_hub'
   | 'operations'
   | 'staff_hr'
   | 'extended_hub'
@@ -106,6 +108,7 @@ export const ADMIN_SECTION_LIST: AdminSectionMeta[] = [
   { id: 'student_users', label: 'স্টুডেন্ট অ্যাকাউন্ট / ইউজার', group: 'মূল ও ভর্তি' },
   { id: 'admission_results', label: 'ভর্তি পরীক্ষার রেজাল্ট', group: 'মূল ও ভর্তি' },
   { id: 'attendance_sheets', label: 'হাজিরা শীট জেনারেটর', group: 'একাডেমিক ও সনদ' },
+  { id: 'monthly_registers', label: '৩ মাসের হাজিরা ও রেজিস্টার', group: 'একাডেমিক ও সনদ' },
   { id: 'bulk_docs', label: 'বাল্ক ডকুমেন্ট ও ব্যাচ প্রিন্ট', group: 'একাডেমিক ও সনদ' },
   { id: 'results', label: 'কোর্স মার্ক ও রেজাল্ট', group: 'একাডেমিক ও সনদ' },
   { id: 'id_cards', label: 'আইডি কার্ড জেনারেটর', group: 'একাডেমিক ও সনদ' },
@@ -114,6 +117,7 @@ export const ADMIN_SECTION_LIST: AdminSectionMeta[] = [
   { id: 'extended_hub', label: 'হাজিরা+, ইভেন্ট ও অ্যালামনাই', group: 'একাডেমিক ও সনদ' },
   { id: 'sms_payments', label: 'SMS ও পেমেন্ট', group: 'আর্থিক ও HR' },
   { id: 'finance_advanced', label: 'আয়-ব্যয়, বৃত্তি ও রিসিট', group: 'আর্থিক ও HR' },
+  { id: 'receipt_hub', label: 'রশিদ ও ভাউচার জেনারেটর', group: 'আর্থিক ও HR' },
   { id: 'staff_hr', label: 'স্টাফ হাজিরা ও বেতন', group: 'আর্থিক ও HR' },
   { id: 'faculty', label: 'প্রশিক্ষক ও স্টাফ ডিরেক্টরি', group: 'আর্থিক ও HR' },
   { id: 'tickets', label: 'হেল্পডেস্ক টিকেট', group: 'যোগাযোগ ও পোর্টাল' },
@@ -186,7 +190,9 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
       'bulk_docs',
       'sms_payments',
       'finance_advanced',
+      'receipt_hub',
       'staff_hr',
+      'monthly_registers',
       'internal_mail',
       'analytics',
     ],
@@ -197,12 +203,14 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
       'overview',
       'batches',
       'attendance_sheets',
+      'monthly_registers',
       'bulk_docs',
       'admission_results',
       'results',
       'id_cards',
       'certificates',
       'operations',
+      'receipt_hub',
       'extended_hub',
       'internal_mail',
     ],
@@ -215,8 +223,10 @@ export const DEFAULT_ROLE_PERMISSIONS: RolePermissionsMatrix = {
       'admissions',
       'student_users',
       'attendance_sheets',
+      'monthly_registers',
       'bulk_docs',
       'id_cards',
+      'receipt_hub',
       'tickets',
       'internal_mail',
       'courses_notices',

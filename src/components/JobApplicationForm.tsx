@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { sanitizeDigitsInput, sanitizePhoneInput } from '../utils/bengaliText';
 import Swal from 'sweetalert2';
 import { JobDocumentUploader } from './JobDocumentUploader';
 import { ALL_DISTRICTS, getUpazilasByDistrict } from '../data/bdLocations';
@@ -1123,10 +1124,11 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
             />
             <input
               type="tel"
-              maxLength={11}
+              inputMode="tel"
+              maxLength={16}
               placeholder="মোবাইল (01...)"
               value={lookupMobile || mobile}
-              onChange={(e) => setLookupMobile(e.target.value.replace(/[^0-9]/g, ''))}
+              onChange={(e) => setLookupMobile(sanitizePhoneInput(e.target.value))}
               className="form-control min-h-[38px] py-1.5 px-3 text-xs bg-white sm:w-36 tabular-nums"
             />
             <button
@@ -1329,11 +1331,12 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
                 {hasNid === 'Yes' && (
                   <input
                     type="text"
+                    inputMode="numeric"
                     required
                     placeholder="Enter 10 or 17 digit NID Number"
                     className="form-control min-h-[40px] py-1.5 text-sm tabular-nums"
                     value={nidNumber}
-                    onChange={(e) => setNidNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setNidNumber(sanitizeDigitsInput(e.target.value, 17))}
                   />
                 )}
               </div>
@@ -1359,11 +1362,12 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
                 {hasBirthReg === 'Yes' && (
                   <input
                     type="text"
+                    inputMode="numeric"
                     required
                     placeholder="Enter 17 digit Birth Registration Number"
                     className="form-control min-h-[40px] py-1.5 text-sm tabular-nums"
                     value={birthRegNumber}
-                    onChange={(e) => setBirthRegNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setBirthRegNumber(sanitizeDigitsInput(e.target.value, 17))}
                   />
                 )}
               </div>
@@ -1397,15 +1401,15 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
               <input
                 id="jfMob"
                 type="tel"
+                inputMode="tel"
                 required
-                maxLength={11}
+                maxLength={16}
                 placeholder="01XXXXXXXXX"
                 className="form-control min-h-[40px] py-1.5 text-sm tabular-nums"
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                onChange={(e) => setMobile(sanitizePhoneInput(e.target.value))}
               />
             </div>
-
             <div className="grid md:grid-cols-[240px_1fr] items-start gap-2">
               <label className="text-xs sm:text-sm font-bold text-[var(--ink)] pt-2" htmlFor="jfMob2">
                 Confirm Mobile Number <span className="req">*</span>
@@ -1414,14 +1418,15 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
                 <input
                   id="jfMob2"
                   type="tel"
+                  inputMode="tel"
                   required
-                  maxLength={11}
+                  maxLength={16}
                   placeholder="Re-type 01XXXXXXXXX"
                   className={`form-control min-h-[40px] py-1.5 text-sm tabular-nums ${
                     mobileMismatch ? '!border-[var(--bad)]' : ''
                   }`}
                   value={confirmMobile}
-                  onChange={(e) => setConfirmMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setConfirmMobile(sanitizePhoneInput(e.target.value))}
                 />
                 {mobileMismatch && (
                   <p className="text-xs font-semibold text-[var(--bad)] mt-1">
@@ -1611,7 +1616,7 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
                   onChange={(e) =>
                     setPresentAddress((p) => ({
                       ...p,
-                      postCode: e.target.value.replace(/[^0-9]/g, ''),
+                      postCode: sanitizeDigitsInput(e.target.value, 6),
                     }))
                   }
                 />
@@ -1752,7 +1757,7 @@ export function JobApplicationForm({ job, onBack, onSubmitted }: JobApplicationF
                     onChange={(e) =>
                       setPermanentAddress((p) => ({
                         ...p,
-                        postCode: e.target.value.replace(/[^0-9]/g, ''),
+                        postCode: sanitizeDigitsInput(e.target.value, 6),
                       }))
                     }
                   />

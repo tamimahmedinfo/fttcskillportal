@@ -1,4 +1,12 @@
 import { useEffect, useState } from 'react';
+import { sanitizeDigitsInput, sanitizePhoneInput } from '../utils/bengaliText';
+import {
+  DEFAULT_FALLBACK_SHIFTS,
+  formatFeeLabelBn,
+  normalizeShiftsList,
+  resolveEntityFee,
+  resolveEntityShifts,
+} from '../utils/batchConfig';
 import { AnimatePresence, motion } from 'motion/react';
 import Swal from 'sweetalert2';
 import { InternalMailClient } from '../components/InternalMailClient';
@@ -438,7 +446,8 @@ export function StudentProfilePage({
     const open = matchingBatches.find((b) => b.status === 'ভর্তি খোলা') || matchingBatches[0];
     setSelectedBatchId(open ? open.id : '');
     const course = courses.find((c) => c.id === nextId);
-    setSelectedShift(course?.shifts[0] || '');
+    const shiftsForSelection = resolveEntityShifts(open, course);
+    setSelectedShift(shiftsForSelection[0] || '');
   }
 
   async function handleDirectCourseApply(e: React.FormEvent) {
@@ -726,11 +735,12 @@ export function StudentProfilePage({
                         <input
                           id="stuRegMobile"
                           type="tel"
-                          maxLength={11}
+                          inputMode="tel"
+                          maxLength={16}
                           className="form-control tabular-nums"
                           placeholder="01XXXXXXXXX"
                           value={authMobile}
-                          onChange={(e) => setAuthMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                          onChange={(e) => setAuthMobile(sanitizePhoneInput(e.target.value))}
                           required
                         />
                       </div>
@@ -810,11 +820,12 @@ export function StudentProfilePage({
                       <input
                         id="stuLoginMobile"
                         type="tel"
-                        maxLength={11}
+                        inputMode="tel"
+                        maxLength={16}
                         className="form-control tabular-nums"
                         placeholder="01XXXXXXXXX"
                         value={authMobile}
-                        onChange={(e) => setAuthMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                        onChange={(e) => setAuthMobile(sanitizePhoneInput(e.target.value))}
                         required
                       />
                     </div>
@@ -891,11 +902,12 @@ export function StudentProfilePage({
                           <input
                             id="stuResetMobile"
                             type="tel"
-                            maxLength={11}
+                            inputMode="tel"
+                            maxLength={16}
                             className="form-control tabular-nums"
                             placeholder="01XXXXXXXXX"
                             value={resetMobile}
-                            onChange={(e) => setResetMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                            onChange={(e) => setResetMobile(sanitizePhoneInput(e.target.value))}
                           />
                         </div>
                         <div className="field-group">
@@ -1318,7 +1330,15 @@ export function StudentProfilePage({
                           id="profBatchSel"
                           className="form-select"
                           value={selectedBatch?.id || ''}
-                          onChange={(e) => setSelectedBatchId(e.target.value)}
+                          onChange={(e) => {
+                            const nextBatchId = e.target.value;
+                            setSelectedBatchId(nextBatchId);
+                            const nextBatch = courseBatches.find((b) => b.id === nextBatchId);
+                            const nextShifts = resolveEntityShifts(nextBatch, activeCourse);
+                            if (nextShifts.length > 0 && !nextShifts.includes(selectedShift)) {
+                              setSelectedShift(nextShifts[0]);
+                            }
+                          }}
                         >
                           {courseBatches.map((b) => (
                             <option key={b.id} value={b.id}>
@@ -1336,7 +1356,7 @@ export function StudentProfilePage({
                           value={selectedShift}
                           onChange={(e) => setSelectedShift(e.target.value)}
                         >
-                          {(activeCourse?.shifts || ['সকাল শিফট', 'বিকাল শিফট']).map((s) => (
+                          {resolveEntityShifts(selectedBatch, activeCourse).map((s) => (
                             <option key={s} value={s}>
                               {s}
                             </option>
@@ -1363,7 +1383,7 @@ export function StudentProfilePage({
                             আবেদনের শেষ তারিখ:{' '}
                             <strong className="text-[var(--ink)]">{selectedBatch.applicationDeadline}</strong> · ফি:{' '}
                             <strong className="text-[var(--ink)]">
-                              ৳{selectedBatch.applicationFee ?? activeCourse.admissionFee ?? 500}
+                              {formatFeeLabelBn(resolveEntityFee(selectedBatch, activeCourse))}
                             </strong>
                           </p>
                         )}
@@ -1669,10 +1689,11 @@ export function StudentProfilePage({
                     <label>জাতীয় পরিচয়পত্র (NID) নম্বর *</label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       className="form-control tabular-nums"
                       value={draft.nid}
                       onChange={(e) =>
-                        setDraft({ ...draft, nid: e.target.value.replace(/[^0-9]/g, '') })
+                        setDraft({ ...draft, nid: sanitizeDigitsInput(e.target.value, 17) })
                       }
                     />
                   </div>
@@ -1680,12 +1701,13 @@ export function StudentProfilePage({
                     <label>জন্ম নিবন্ধন নম্বর (যদি থাকে)</label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       className="form-control tabular-nums"
                       value={draft.birthRegNumber || ''}
                       onChange={(e) =>
                         setDraft({
                           ...draft,
-                          birthRegNumber: e.target.value.replace(/[^0-9]/g, ''),
+                          birthRegNumber: sanitizeDigitsInput(e.target.value, 17),
                         })
                       }
                     />
@@ -1694,14 +1716,15 @@ export function StudentProfilePage({
                     <label>অভিভাবকের মোবাইল (১১ ডিজিট) *</label>
                     <input
                       type="tel"
-                      maxLength={11}
+                      inputMode="tel"
+                      maxLength={16}
                       className="form-control tabular-nums"
                       placeholder="01XXXXXXXXX"
                       value={draft.guardianMobile}
                       onChange={(e) =>
                         setDraft({
                           ...draft,
-                          guardianMobile: e.target.value.replace(/[^0-9]/g, ''),
+                          guardianMobile: sanitizePhoneInput(e.target.value),
                         })
                       }
                     />
@@ -2187,8 +2210,16 @@ export function StudentProfilePage({
                       onChange={(e) => setDraft({ ...draft, preferredShift: e.target.value })}
                     >
                       <option value="">বাছাই করুন</option>
-                      <option value="সকাল শিফট (৯টা থেকে ১টা)">সকাল শিফট (৯টা থেকে ১টা)</option>
-                      <option value="বিকাল শিফট (২টা থেকে ৬টা)">বিকাল শিফট (২টা থেকে ৬টা)</option>
+                      {normalizeShiftsList([
+                        ...batches.flatMap((b) => b.shifts || []),
+                        ...courses.flatMap((c) => c.shifts || []),
+                        ...(draft.preferredShift ? [draft.preferredShift] : []),
+                        ...DEFAULT_FALLBACK_SHIFTS,
+                      ]).map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -2389,7 +2420,7 @@ export function StudentProfilePage({
                       <input
                         type="text"
                         className="form-control"
-                        placeholder="যেমন: কক্সবাজার / চট্টগ্রাম / বিদেশ"
+                        placeholder="যেমন: সিলেট / ঢাকা / বিদেশ"
                         value={draft.preferredWorkArea || ''}
                         onChange={(e) =>
                           setDraft({ ...draft, preferredWorkArea: e.target.value })

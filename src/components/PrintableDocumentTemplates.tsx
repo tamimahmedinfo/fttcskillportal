@@ -4,7 +4,8 @@ import type { UnifiedReceiptEntry } from '../data/bulkDocuments';
 import { numberToBengaliWords, numberToEnglishWords } from '../data/moneyReceipt';
 import type { ApplicationRecord, SiteSettings } from '../types';
 
-const PLACEHOLDER_PHOTO = '/images/placeholder-photo.png';
+const PLACEHOLDER_PHOTO =
+  "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 144'%3E%3Crect width='120' height='144' fill='%23eef2f0'/%3E%3Ccircle cx='60' cy='50' r='24' fill='%2394a3b8'/%3E%3Cpath d='M20 132c0-22 18-38 40-38s40 16 40 38' fill='%2394a3b8'/%3E%3Ctext x='60' y='138' text-anchor='middle' font-family='sans-serif' font-size='10' fill='%23475569'%3EPHOTO%3C/text%3E%3C/svg%3E";
 
 function useQrDataUrl(text: string): string {
   const [url, setUrl] = useState('');
@@ -265,41 +266,45 @@ export function AdmissionFormPrintDoc({
           </div>
         </div>
         <div className="office-sigs">
-          <div className="office-sig-item">
-            {settings.instructorSignatureUrl ? (
-              <img
-                src={settings.instructorSignatureUrl}
-                alt="প্রশিক্ষকের স্বাক্ষর"
-                className="sig-slot-img"
-              />
-            ) : (
-              <div className="sig-slot-spacer"></div>
-            )}
-            <span>প্রশিক্ষকের স্বাক্ষর ও তারিখ</span>
+          <div className="office-sigs-tier-top">
+            <div className="office-sig-item">
+              {record.guardianSignatureData ? (
+                <img
+                  src={record.guardianSignatureData}
+                  alt="অভিভাবকের স্বাক্ষর"
+                  className="sig-slot-img"
+                />
+              ) : (
+                <div className="sig-slot-spacer"></div>
+              )}
+              <span>অভিভাবকের স্বাক্ষর ও তারিখ</span>
+            </div>
+            <div className="office-sig-item">
+              {settings.instructorSignatureUrl ? (
+                <img
+                  src={settings.instructorSignatureUrl}
+                  alt="প্রশিক্ষকের স্বাক্ষর"
+                  className="sig-slot-img"
+                />
+              ) : (
+                <div className="sig-slot-spacer"></div>
+              )}
+              <span>প্রশিক্ষকের স্বাক্ষর ও তারিখ</span>
+            </div>
           </div>
-          <div className="office-sig-item">
-            {record.guardianSignatureData ? (
-              <img
-                src={record.guardianSignatureData}
-                alt="অভিভাবকের স্বাক্ষর"
-                className="sig-slot-img"
-              />
-            ) : (
-              <div className="sig-slot-spacer"></div>
-            )}
-            <span>অভিভাবকের স্বাক্ষর ও তারিখ</span>
-          </div>
-          <div className="office-sig-item">
-            {settings.principalSignatureUrl ? (
-              <img
-                src={settings.principalSignatureUrl}
-                alt="অধ্যক্ষের স্বাক্ষর ও সিল"
-                className="sig-slot-img"
-              />
-            ) : (
-              <div className="sig-slot-spacer"></div>
-            )}
-            <span>অধ্যক্ষের স্বাক্ষর ও তারিখ</span>
+          <div className="office-sigs-tier-bottom">
+            <div className="office-sig-item office-sig-item-authority">
+              {settings.principalSignatureUrl ? (
+                <img
+                  src={settings.principalSignatureUrl}
+                  alt="অধ্যক্ষের স্বাক্ষর ও সিল"
+                  className="sig-slot-img"
+                />
+              ) : (
+                <div className="sig-slot-spacer"></div>
+              )}
+              <span>অধ্যক্ষের স্বাক্ষর, তারিখ ও সিল</span>
+            </div>
           </div>
         </div>
       </div>
@@ -595,41 +600,45 @@ export function AdmitCardPrintDoc({
         </table>
 
         <div className="signatures">
-          <div className="sign-line">
-            {record.signatureData ? (
-              <img
-                src={record.signatureData}
-                alt="প্রার্থীর স্বাক্ষর"
-                className="sig-slot-img"
-              />
-            ) : (
-              <div className="sig-slot-spacer"></div>
-            )}
-            <div className="sign-line-label">প্রার্থীর স্বাক্ষর</div>
+          <div className="sig-tier-top">
+            <div className="sign-line">
+              {record.signatureData ? (
+                <img
+                  src={record.signatureData}
+                  alt="প্রার্থীর স্বাক্ষর"
+                  className="sig-slot-img"
+                />
+              ) : (
+                <div className="sig-slot-spacer"></div>
+              )}
+              <div className="sign-line-label">প্রার্থীর স্বাক্ষর</div>
+            </div>
+            <div className="sign-line">
+              {settings.instructorSignatureUrl ? (
+                <img
+                  src={settings.instructorSignatureUrl}
+                  alt="প্রশিক্ষকের স্বাক্ষর"
+                  className="sig-slot-img"
+                />
+              ) : (
+                <div className="sig-slot-spacer"></div>
+              )}
+              <div className="sign-line-label">প্রশিক্ষকের স্বাক্ষর ও তারিখ</div>
+            </div>
           </div>
-          <div className="sign-line">
-            {settings.instructorSignatureUrl ? (
-              <img
-                src={settings.instructorSignatureUrl}
-                alt="প্রশিক্ষকের স্বাক্ষর"
-                className="sig-slot-img"
-              />
-            ) : (
-              <div className="sig-slot-spacer"></div>
-            )}
-            <div className="sign-line-label">প্রশিক্ষকের স্বাক্ষর ও তারিখ</div>
-          </div>
-          <div className="sign-line">
-            {settings.principalSignatureUrl ? (
-              <img
-                src={settings.principalSignatureUrl}
-                alt="অধ্যক্ষের স্বাক্ষর ও সিল"
-                className="sig-slot-img"
-              />
-            ) : (
-              <div className="sig-slot-spacer"></div>
-            )}
-            <div className="sign-line-label">অধ্যক্ষের স্বাক্ষর ও তারিখ</div>
+          <div className="sig-tier-bottom">
+            <div className="sign-line sign-line-authority">
+              {settings.principalSignatureUrl ? (
+                <img
+                  src={settings.principalSignatureUrl}
+                  alt="অধ্যক্ষের স্বাক্ষর ও সিল"
+                  className="sig-slot-img"
+                />
+              ) : (
+                <div className="sig-slot-spacer"></div>
+              )}
+              <div className="sign-line-label">অধ্যক্ষের স্বাক্ষর, তারিখ ও সিল</div>
+            </div>
           </div>
         </div>
 

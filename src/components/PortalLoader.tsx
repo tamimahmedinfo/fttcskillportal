@@ -15,10 +15,10 @@ export function PortalLoader({
   label = 'তথ্য লোড হচ্ছে...',
   subtitle,
   emblemUrl,
-  instituteName = 'কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু',
+  instituteName = '',
 }: PortalLoaderProps) {
   const [imgBroken, setImgBroken] = useState(false);
-  const resolvedEmblem = !imgBroken ? emblemUrl || '/images/bd-seal.svg' : '/images/bd-seal.svg';
+  const resolvedEmblem = !imgBroken && emblemUrl ? emblemUrl : '';
 
   const ringSize = mode === 'fullscreen' ? 112 : mode === 'inline' ? 54 : 80;
   const emblemSize = mode === 'fullscreen' ? 52 : mode === 'inline' ? 24 : 38;
@@ -102,7 +102,7 @@ export function PortalLoader({
           height: Math.round(ringSize * 0.62),
         }}
       >
-        {!imgBroken ? (
+        {resolvedEmblem ? (
           <img
             src={resolvedEmblem}
             alt=""
@@ -164,9 +164,11 @@ export function PortalLoader({
           {emblemMarkup}
 
           <div className="space-y-1">
-            <p className="text-base sm:text-lg font-extrabold text-[var(--green-900)] tracking-tight leading-snug">
-              {instituteName}
-            </p>
+            {instituteName && (
+              <p className="text-base sm:text-lg font-extrabold text-[var(--green-900)] tracking-tight leading-snug">
+                {instituteName}
+              </p>
+            )}
             <p className="text-xs sm:text-sm font-semibold text-[var(--muted)]">
               {label}
             </p>

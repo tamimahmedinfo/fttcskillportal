@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import Swal from 'sweetalert2';
 import { exportElementToA4Pdf } from '../utils/pdfExport';
+import { resolveEntityFee } from '../utils/batchConfig';
 import { CourseComparisonTool } from '../components/CourseComparisonTool';
 import { CourseResultTranscriptModal } from '../components/CourseResultTranscriptModal';
 import { FaqSection } from '../components/FaqSection';
@@ -16,13 +17,19 @@ import {
 import { OfficialResultNoticeSheet } from '../components/OfficialResultNoticeSheet';
 import { PaymentSimulationModal } from '../components/PaymentSimulationModal';
 import { PortalHeader } from '../components/PortalHeader';
+import { PortalSmartToolsHub } from '../components/PortalSmartToolsHub';
 import { SimulatedSmsCard, SimulatedSmsModal } from '../components/SimulatedSmsPreview';
 import { SupportFooter } from '../components/SupportFooter';
 import { collection, limit, onSnapshot, query } from 'firebase/firestore';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { db } from '../lib/firebase';
 import { loadPublicPortalOverlay } from '../services/firebaseBackend';
-import { getSafeInitials } from '../utils/bengaliText';
+import {
+  getSafeInitials,
+  sanitizeDigitsInput,
+  sanitizePhoneInput,
+  toEnglishDigits,
+} from '../utils/bengaliText';
 import type {
   AdmissionBatch,
   AdmissionExamResultRecord,
@@ -54,7 +61,7 @@ const PLACEHOLDER_PHOTO =
   );
 
 function normalizePhone(phone: string | undefined): string {
-  let digits = String(phone || '').replace(/[^0-9]/g, '');
+  let digits = toEnglishDigits(String(phone || '')).replace(/[^0-9]/g, '');
   if (digits.startsWith('880')) digits = digits.substring(2);
   if (digits.length === 10 && digits.startsWith('1')) digits = '0' + digits;
   return digits;
@@ -65,8 +72,34 @@ interface HomePageProps {
   onNavigate: (path: string) => void;
 }
 
+const HOME_SUMMARY_CACHE_KEY = 'ttc_portal_home_summary_v1';
+
+function readHomeSummaryCache(): PortalSummaryResponse | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(HOME_SUMMARY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as PortalSummaryResponse;
+    }
+  } catch {
+    // Ignore corrupted cache
+  }
+  return null;
+}
+
+function writeHomeSummaryCache(summary: PortalSummaryResponse): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(HOME_SUMMARY_CACHE_KEY, JSON.stringify(summary));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 export function HomePage({ currentPath, onNavigate }: HomePageProps) {
-  const [summary, setSummary] = useState<PortalSummaryResponse | null>(null);
+  const [summary, setSummary] = useState<PortalSummaryResponse | null>(() => readHomeSummaryCache());
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [failedCourseImgs, setFailedCourseImgs] = useState<Record<string, boolean>>({});
 
@@ -154,6 +187,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
 
       if (!cloud.hasCloudData) {
         setSummary(base);
+        writeHomeSummaryCache(base);
         return;
       }
 
@@ -173,8 +207,19 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
           ) as unknown as PublicFacultyMember[]
         : base.faculty;
 
-      setSummary({
+      const mergedSettings =
+        cloud.settings && base.settings
+          ? {
+              ...base.settings,
+              ...Object.fromEntries(
+                Object.entries(cloud.settings).filter(([, v]) => v !== undefined && v !== null && v !== '')
+              ),
+            }
+          : base.settings || cloud.settings;
+
+      const nextSummary: PortalSummaryResponse = {
         ...base,
+        settings: mergedSettings as PortalSummaryResponse['settings'],
         courses,
         batches,
         notices,
@@ -185,7 +230,9 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
           ...base.stats,
           activeJobs: featuredJobs.length || base.stats.activeJobs,
         },
-      });
+      };
+      setSummary(nextSummary);
+      writeHomeSummaryCache(nextSummary);
     });
 
     return () => {
@@ -219,7 +266,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
   }, []);
 
   async function handleSearch() {
-    const query = (searchType === 'ref' ? searchRef : searchNid).trim();
+    const query = toEnglishDigits((searchType === 'ref' ? searchRef : searchNid).trim());
     const inputMobile = normalizePhone(searchMobile.trim());
 
     if (!query) {
@@ -330,7 +377,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
     facultyDeptFilter === 'সব'
       ? publicFaculty
       : publicFaculty.filter((f) => f.department === facultyDeptFilter);
-  const settings = useSiteSettings(summary?.settings);
+  const settings = useSiteSettings();
   const todayISO = getTodayDateISO();
 
   const pubAdmNotices = summary?.publishedResults?.admissionNotices || [];
@@ -373,7 +420,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
     try {
       await exportElementToA4Pdf({
         element: modalNoticeRef.current,
-        filename: `RamuTTC-Admission-Result-${modalNotice.id}.pdf`,
+        filename: `FenchuganjTTC-Admission-Result-${modalNotice.id}.pdf`,
         orientation: 'portrait',
         marginMm: 0,
         fitSinglePageIfClose: true,
@@ -518,7 +565,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#cfe3da]">
                   <i className="bi bi-building text-4xl mb-2" aria-hidden="true"></i>
-                  <span className="text-sm font-semibold">টিটিসি রামু প্র্যাকটিক্যাল ওয়ার্কশপ</span>
+                  <span className="text-sm font-semibold">ফেঞ্চুগঞ্জ টিটিসি প্র্যাকটিক্যাল ওয়ার্কশপ</span>
                 </div>
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent pointer-events-none"></div>
@@ -838,7 +885,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
                     তাৎক্ষণিক ভর্তি যোগ্যতা ও বয়স যাচাই (Eligibility Checker)
                   </h3>
                   <p className="text-xs text-[var(--muted)]">
-                    আপনার জন্মতারিখ দিলে আপনি টিটিসি রামুর কোন কোন চলমান কোর্সে আবেদন করতে পারবেন তা সাথে সাথে দেখা যাবে
+                    আপনার জন্মতারিখ দিলে আপনি ফেঞ্চুগঞ্জ টিটিসির কোন কোন চলমান কোর্সে আবেদন করতে পারবেন তা সাথে সাথে দেখা যাবে
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -928,7 +975,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
                 ? `/apply?course=${encodeURIComponent(course.id)}&batch=${encodeURIComponent(activeBatch.id)}`
                 : `/apply?course=${encodeURIComponent(course.id)}`;
               const totalSeats = activeBatch?.seats || course.seats || 0;
-              const activeBatchFee = activeBatch?.applicationFee ?? course.admissionFee ?? 500;
+              const activeBatchFee = resolveEntityFee(activeBatch, course);
 
               return (
                 <StaggerItem key={course.id} className="h-full">
@@ -1143,7 +1190,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
                         inputMode="numeric"
                         autoComplete="off"
                         value={searchNid}
-                        onChange={(e) => setSearchNid(e.target.value.replace(/[^0-9]/g, ''))}
+                        onChange={(e) => setSearchNid(sanitizeDigitsInput(e.target.value, 17))}
                         onKeyDown={handleKeyDown}
                       />
                     </div>
@@ -1163,11 +1210,11 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
                       id="searchMobile"
                       className="input-clean"
                       placeholder="01XXXXXXXXX"
-                      maxLength={11}
-                      inputMode="numeric"
+                      maxLength={16}
+                      inputMode="tel"
                       autoComplete="tel"
                       value={searchMobile}
-                      onChange={(e) => setSearchMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setSearchMobile(sanitizePhoneInput(e.target.value))}
                       onKeyDown={handleKeyDown}
                     />
                   </div>
@@ -1332,9 +1379,10 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
                     );
                     const resolvedResultFee =
                       searchSuggestedFee ??
-                      matchedBatch?.applicationFee ??
-                      courses.find((c) => c.id === result.courseId)?.admissionFee ??
-                      500;
+                      resolveEntityFee(
+                        matchedBatch,
+                        courses.find((c) => c.id === result.courseId)
+                      );
                     const isPaid = searchPayments.length > 0 || result.paymentStatus === 'পরিশোধিত';
                     return (
                       <div className="border border-[var(--line)] bg-[#fafbf9] rounded-xl p-3.5 space-y-2">
@@ -1345,7 +1393,7 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
                             </p>
                             {isPaid ? (
                               <p className="text-xs font-bold text-[var(--ok)] tabular-nums">
-                                পরিশোধিত · ৳{searchPayments[0]?.amount || result.paymentAmount || resolvedResultFee || 500} (
+                                পরিশোধিত · ৳{searchPayments[0]?.amount ?? result.paymentAmount ?? resolvedResultFee} (
                                 {searchPayments[0]?.method || result.paymentMethod || 'Gateway'}) · TrxID:{' '}
                                 {searchPayments[0]?.trxId || result.paymentTrxId}
                               </p>
@@ -1885,6 +1933,15 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
         </RevealSection>
         )}
 
+        {/* Interactive Smart Portal Tools Hub */}
+        {courses.length > 0 && (
+          <PortalSmartToolsHub
+            courses={courses}
+            batches={batches}
+            onNavigate={onNavigate}
+          />
+        )}
+
         {/* Comprehensive FAQ Accordion */}
         {settings.showFaqSection !== false && (
           <FaqSection courses={courses} onNavigate={onNavigate} />
@@ -1979,13 +2036,14 @@ export function HomePage({ currentPath, onNavigate }: HomePageProps) {
           govtSealUrl={settings.govtSealUrl}
           defaultAmount={
             searchSuggestedFee ??
-            batches.find(
-              (b) =>
-                b.id === result.batchId ||
-                (b.title === result.batch && b.courseId === result.courseId)
-            )?.applicationFee ??
-            courses.find((c) => c.id === result.courseId)?.admissionFee ??
-            500
+            resolveEntityFee(
+              batches.find(
+                (b) =>
+                  b.id === result.batchId ||
+                  (b.title === result.batch && b.courseId === result.courseId)
+              ),
+              courses.find((c) => c.id === result.courseId)
+            )
           }
           onClose={() => setShowPayModal(false)}
           onSuccess={({ payment, sms, application }) => {

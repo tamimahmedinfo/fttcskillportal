@@ -88,6 +88,7 @@ export interface AdmissionBatch {
   cycleNo: string;
   seats: number;
   applicationFee?: number;
+  shifts?: string[];
   applicationStart: string;
   applicationDeadline: string;
   examDate: string;
@@ -461,6 +462,7 @@ export interface SiteSettings {
   attendanceSheetTemplate?: PdfTemplateId;
   jobApplicationTemplate?: PdfTemplateId;
   jobCircularTemplate?: PdfTemplateId;
+  receiptDesign?: ReceiptDesignConfig;
   // Theme & Appearance Controls
   themePrimaryColor?: string;
   themeSecondaryColor?: string;
@@ -908,7 +910,48 @@ export interface PaymentRecord {
   refundedAt?: string;
 }
 
-export type ReceiptTemplateStyle = 'classic' | 'dual_copy' | 'thermal' | 'minimal';
+export type ReceiptTemplateStyle =
+  | 'classic'
+  | 'dual_copy'
+  | 'thermal'
+  | 'minimal'
+  | 'modern_card'
+  | 'govt_border';
+
+export type ReceiptHeaderBgStyle = 'white' | 'tinted' | 'solid';
+export type ReceiptBorderStyle = 'solid' | 'double' | 'rounded' | 'dashed' | 'minimal';
+export type ReceiptFontScale = 'compact' | 'normal' | 'large';
+export type ReceiptLogoLayout = 'left' | 'dual' | 'center' | 'right';
+export type ReceiptLogoShape = 'square' | 'circle' | 'rounded';
+export type ReceiptWatermarkType = 'logo' | 'text';
+
+export interface ReceiptDesignConfig {
+  defaultTemplate: ReceiptTemplateStyle;
+  primaryColor: string;
+  accentColor: string;
+  headerBgStyle: ReceiptHeaderBgStyle;
+  borderStyle: ReceiptBorderStyle;
+  fontScale: ReceiptFontScale;
+  logoLayout: ReceiptLogoLayout;
+  logoSizePx: number;
+  logoShape: ReceiptLogoShape;
+  primaryLogoUrl: string;
+  secondaryLogoUrl: string;
+  showSecondaryLogo: boolean;
+  showWatermark: boolean;
+  watermarkType: ReceiptWatermarkType;
+  watermarkText: string;
+  watermarkOpacity: number;
+  showQrCode: boolean;
+  showAmountInWordsEn: boolean;
+  showStaggeredSignatures: boolean;
+  showPrincipalSignatureImg: boolean;
+  headerTopLine: string;
+  footerNote: string;
+  signLeftLabel: string;
+  signMiddleLabel: string;
+  signRightLabel: string;
+}
 
 export interface MoneyReceiptLineItem {
   id: string;
@@ -1146,7 +1189,9 @@ export interface ClassRoutineItem {
   subject: string;
   room: string;
   instructorName: string;
+  notes?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface ExamScheduleItem {
@@ -1487,4 +1532,15 @@ export interface AdminStudentUserDetail {
   }>;
 }
 
-
+export interface SupportPresetQa {
+  id: string;
+  question: string;
+  answer: string;
+  category?: string;
+  linkLabel?: string;
+  linkPath?: string;
+  order: number;
+  active: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}

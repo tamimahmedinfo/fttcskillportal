@@ -178,10 +178,10 @@ export const OfficialResultNoticeSheet = forwardRef<
             {notice.officeHeadline || 'অধ্যক্ষের কার্যালয়'}
           </p>
           <p style={{ fontSize: '14.5px', fontWeight: 800, margin: '1px 0', lineHeight: 1.28 }}>
-            {settings.instituteNameBn || 'কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি)- রামু'}
+            {settings.instituteNameBn || 'ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র'}
           </p>
           <p style={{ fontSize: '11px', margin: 0, lineHeight: 1.3 }}>
-            {settings.addressBn || 'জোয়ারিয়ানালা, রামু, কক্সবাজার-৪৭৩০'}
+            {settings.addressBn || 'ফেঞ্চুগঞ্জ, সিলেট-৩১১৬'}
           </p>
           {notice.officeContactLine && (
             <p style={{ fontSize: '10.5px', margin: 0, lineHeight: 1.3 }}>
@@ -355,10 +355,10 @@ export const OfficialResultNoticeSheet = forwardRef<
           <p style={{ fontWeight: 800, margin: 0 }}>{notice.principalName}</p>
           <p style={{ margin: 0 }}>{notice.principalDesignation}</p>
           <p style={{ margin: 0 }}>
-            {settings.instituteNameBn || 'কারিগরি প্রশিক্ষণ কেন্দ্র- রামু'}
+            {settings.instituteNameBn || 'ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র'}
           </p>
           <p style={{ margin: 0 }}>
-            {settings.addressBn || 'জোয়ারিয়ানালা, রামু, কক্সবাজার- ৪৭৩০'}
+            {settings.addressBn || 'ফেঞ্চুগঞ্জ, সিলেট-৩১১৬'}
           </p>
         </div>
       </div>

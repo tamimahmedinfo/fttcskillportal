@@ -36,3 +36,43 @@ export function getSafeInitials(name: string, maxGraphemes = 1): string {
   }
   return out.join('').replace(/\u09CD$/g, '') || 'T';
 }
+
+const BN_TO_EN_DIGIT_MAP: Record<string, string> = {
+  '০': '0',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  '৫': '5',
+  '৬': '6',
+  '৭': '7',
+  '৮': '8',
+  '৯': '9',
+};
+
+/**
+ * Convert Bengali numerals (০-৯) to ASCII digits (0-9).
+ */
+export function toEnglishDigits(input: string): string {
+  return String(input || '').replace(/[০-৯]/g, (ch) => BN_TO_EN_DIGIT_MAP[ch] ?? ch);
+}
+
+/**
+ * Convert typed or pasted input (including Bengali numerals) into ASCII digits only.
+ */
+export function sanitizeDigitsInput(input: string, maxLen?: number): string {
+  const digits = toEnglishDigits(input).replace(/[^0-9]/g, '');
+  return typeof maxLen === 'number' ? digits.slice(0, maxLen) : digits;
+}
+
+/**
+ * Normalize typed or pasted Bangladesh mobile input (supports Bengali numerals, spaces, hyphens, +880).
+ */
+export function sanitizePhoneInput(input: string, maxLen = 11): string {
+  let digits = toEnglishDigits(input).replace(/[^0-9]/g, '');
+  if (digits.startsWith('880') && digits.length >= 13) {
+    digits = digits.slice(2);
+  }
+  return digits.slice(0, maxLen);
+}
+

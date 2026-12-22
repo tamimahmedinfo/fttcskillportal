@@ -31,17 +31,31 @@ export function AdminStaffHrSection({ token, faculty }: AdminStaffHrSectionProps
   const salarySelection = useBulkSelection(visibleSalaryIds);
 
   const loadAll = useCallback(async () => {
-    const [r1, r2] = await Promise.all([
-      fetch('/api/admin/staff-attendance', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-      fetch('/api/admin/staff-salaries', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-    ]);
-    setAttRecords((r1 as { records?: StaffAttendanceRecord[] }).records || []);
-    setSalaries((r2 as { salaries?: StaffSalaryRecord[] }).salaries || []);
+    try {
+      const [r1, r2] = await Promise.all([
+        fetch('/api/admin/staff-attendance', { headers: { Authorization: `Bearer ${token}` } })
+          .then((r) => (r.ok ? r.json() : { records: [] }))
+          .catch(() => ({ records: [] })),
+        fetch('/api/admin/staff-salaries', { headers: { Authorization: `Bearer ${token}` } })
+          .then((r) => (r.ok ? r.json() : { salaries: [] }))
+          .catch(() => ({ salaries: [] })),
+      ]);
+      setAttRecords((r1 as { records?: StaffAttendanceRecord[] }).records || []);
+      setSalaries((r2 as { salaries?: StaffSalaryRecord[] }).salaries || []);
+    } catch {
+      // ignore transient network failure
+    }
   }, [token]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (faculty.length > 0 && !faculty.some((f) => f.id === salStaffId)) {
+      setSalStaffId(faculty[0].id);
+    }
+  }, [faculty, salStaffId]);
 
   async function markAttendance(f: FacultyMember, status: StaffAttendanceRecord['status']) {
     const res = await fetch('/api/admin/staff-attendance', {

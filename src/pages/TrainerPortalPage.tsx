@@ -9,7 +9,7 @@ import { PortalHeader } from '../components/PortalHeader';
 import { SupportFooter } from '../components/SupportFooter';
 import { toPublicFacultyMember } from '../data/trainerScope';
 import { useSiteSettings } from '../hooks/useSiteSettings';
-import { getSafeInitials } from '../utils/bengaliText';
+import { getSafeInitials, sanitizePhoneInput } from '../utils/bengaliText';
 import type {
   AdmissionBatch,
   ApplicationRecord,
@@ -1226,10 +1226,12 @@ export function TrainerPortalPage({ currentPath, onNavigate }: TrainerPortalPage
                   <div className="grid sm:grid-cols-2 gap-3">
                     <input
                       type="tel"
+                      inputMode="tel"
+                      maxLength={16}
                       placeholder="মোবাইল নম্বর (01XXXXXXXXX)"
                       className="form-control bg-white"
                       value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setEditPhone(sanitizePhoneInput(e.target.value))}
                     />
                     <input
                       type="email"

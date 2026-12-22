@@ -246,7 +246,13 @@ export function StudentDashboardHub({ settings, onNavigate }: StudentDashboardHu
                     </div>
                     <p className="text-xs font-bold text-[var(--ink)]">{n.text}</p>
                     <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--muted)]">
-                      <span>{n.createdAt ? new Date(n.createdAt).toLocaleDateString('bn-BD') : ''}</span>
+                      <span>
+                        {(() => {
+                          if (!n.createdAt) return '';
+                          const d = new Date(n.createdAt);
+                          return Number.isNaN(d.getTime()) ? n.createdAt : d.toLocaleDateString('bn-BD');
+                        })()}
+                      </span>
                       {n.attachmentName && n.attachmentData && (
                         <a
                           href={n.attachmentData}

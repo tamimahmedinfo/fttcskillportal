@@ -36,7 +36,7 @@ const STATIC_FAQS: FaqItem[] = [
   {
     id: 'faq-fee-1',
     category: 'ভর্তি ফি ও ভাতা',
-    question: 'টিটিসি রামুতে অনলাইনে আবেদন ও কোর্স ভর্তির জন্য কত টাকা ফি লাগে?',
+    question: 'ফেঞ্চুগঞ্জ টিটিসিতে অনলাইনে আবেদন ও কোর্স ভর্তির জন্য কত টাকা ফি লাগে?',
     answer: [
       'এই পোর্টালের মাধ্যমে অনলাইনে ভর্তি আবেদন ফরম পূরণ করা সম্পূর্ণ বিনামূল্যে করা যায়। কোনো ধরনের আবেদন ফি বা অনলাইন সার্ভিস চার্জ নেই।',
       'সরকারি প্রকল্পভিত্তিক প্রশিক্ষণ (যেমন: ASSET / SEIP / নিয়মিত সরকারি বরাদ্দকৃত কোর্স) সম্পূর্ণ বিনা খরচে পরিচালিত হয়। নিয়মিত শর্ট কোর্সের ক্ষেত্রে শুধুমাত্র সরকার নির্ধারিত নামমাত্র ভর্তি/রেজিস্ট্রেশন ফি অফিস কাউন্টারে রশিদের মাধ্যমে প্রযোজ্য হয়।',
@@ -58,7 +58,7 @@ const STATIC_FAQS: FaqItem[] = [
     category: 'ভর্তি ফি ও ভাতা',
     question: 'ভর্তি ফরম জমা দিতে বা সিট নিশ্চিত করতে কোনো অতিরিক্ত খরচ বা মধ্যস্থতাকারী লাগে কি?',
     answer: [
-      'একদমই না। টিটিসি রামু একটি সরকারি প্রতিষ্ঠান—এখানে ভর্তি প্রক্রিয়া সম্পূর্ণ স্বচ্ছ এবং মেধা ও নির্ধারিত সাক্ষাৎকার/বাছাইয়ের মাধ্যমে সম্পন্ন হয়।',
+      'একদমই না। ফেঞ্চুগঞ্জ টিটিসি একটি সরকারি প্রতিষ্ঠান—এখানে ভর্তি প্রক্রিয়া সম্পূর্ণ স্বচ্ছ এবং মেধা ও নির্ধারিত সাক্ষাৎকার/বাছাইয়ের মাধ্যমে সম্পন্ন হয়।',
       'দালাল বা তৃতীয় পক্ষের সাথে কোনো আর্থিক লেনদেন করবেন না। কাগজপত্র সরাসরি একাডেমিক ভবনের নিচতলার তথ্য কেন্দ্রে জমা দিন।',
     ],
   },
@@ -92,7 +92,7 @@ const STATIC_FAQS: FaqItem[] = [
   {
     id: 'faq-cert-2',
     category: 'সনদের বৈধতা ও যাচাই',
-    question: 'টিটিসি রামু থেকে ইস্যুকৃত সনদপত্র অনলাইনে কীভাবে যাচাই করা যায়?',
+    question: 'ফেঞ্চুগঞ্জ টিটিসি থেকে ইস্যুকৃত সনদপত্র অনলাইনে কীভাবে যাচাই করা যায়?',
     answer: [
       'প্রদত্ত প্রতিটি ডিজিটাল সনদে একটি ইউনিক সনদ নম্বর এবং QR কোড থাকে। পোর্টালের "সহায়তা ও যাচাই" পেজে গিয়ে সনদ নম্বর (যেমন: TTC-RMU-2026-001) অথবা প্রশিক্ষণার্থীর রোল নম্বর লিখে তাৎক্ষণিকভাবে সনদের সত্যতা যাচাই করা যায়।',
       'চাকরিদাতা বা বিদেশগামী এজেন্সিও এই অনলাইন যাচাই সুবিধা ব্যবহার করে সরাসরি সনদের স্ট্যাটাস দেখতে পারেন।',
@@ -178,8 +178,8 @@ export function FaqSection({ courses, onNavigate }: FaqSectionProps) {
           onClick={handleAskLiveSupport}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--green-50)] text-[var(--green-900)] border border-[#c5dfd2] hover:bg-[#dceee5] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <i className="bi bi-chat-dots-fill text-[var(--green-700)]" aria-hidden="true"></i>
-          লাইভ সহকারীর কাছে জিজ্ঞাসা করুন
+          <i className="bi bi-question-circle-fill text-[var(--green-700)]" aria-hidden="true"></i>
+          সহায়তা ও প্রশ্নোত্তর খুলুন
         </button>
       </div>
 
@@ -308,7 +308,7 @@ export function FaqSection({ courses, onNavigate }: FaqSectionProps) {
       {/* Bottom Assistance Strip */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-[var(--muted)]">
         <p>
-          আপনার নির্দিষ্ট কোনো প্রশ্ন থাকলে লাইভ সহায়তা চ্যাটে প্রশ্ন করুন অথবা হেল্পডেস্ক টিকিট
+          আরও দ্রুত উত্তর দেখতে সহায়তা ডেস্কে নির্ধারিত প্রশ্নোত্তর দেখুন অথবা হেল্পডেস্ক টিকিট
           জমা দিন।
         </p>
         <div className="flex items-center gap-4 shrink-0">
@@ -317,7 +317,7 @@ export function FaqSection({ courses, onNavigate }: FaqSectionProps) {
             onClick={handleAskLiveSupport}
             className="font-bold text-[var(--green-900)] hover:underline whitespace-nowrap cursor-pointer"
           >
-            লাইভ চ্যাটে জিজ্ঞাসা করুন
+            প্রশ্নোত্তর ডেস্ক খুলুন
           </button>
           <a
             href="/support?tab=ticket"

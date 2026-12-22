@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
@@ -130,6 +129,7 @@ import type {
   SmsNotificationRecord,
   StudentMarkRecord,
   StudentProfile,
+  SupportPresetQa,
   SupportTicket,
   TicketPriority,
   TicketStatus,
@@ -162,6 +162,7 @@ const STUDENT_PROFILES_FILE = path.join(DATA_DIR, 'student_profiles.json');
 const CERTIFICATES_FILE = path.join(DATA_DIR, 'certificates.json');
 const FACULTY_FILE = path.join(DATA_DIR, 'faculty.json');
 const TICKETS_FILE = path.join(DATA_DIR, 'tickets.json');
+const SUPPORT_PRESET_QA_FILE = path.join(DATA_DIR, 'support_preset_qa.json');
 const MARKS_FILE = path.join(DATA_DIR, 'marks.json');
 const ADMISSION_RESULTS_FILE = path.join(DATA_DIR, 'admission_results.json');
 const ADMISSION_NOTICES_FILE = path.join(DATA_DIR, 'admission_notices.json');
@@ -281,7 +282,7 @@ function getSeedEvents(): EventCalendarItem[] {
       eventDate: '2027-01-05',
       eventTime: 'সকাল ১০:০০',
       category: 'ভর্তি',
-      location: 'একাডেমিক অডিটোরিয়াম, রামু টিটিসি',
+      location: 'একাডেমিক অডিটোরিয়াম, ফেঞ্চুগঞ্জ টিটিসি',
       description: 'সকল নির্বাচিত প্রশিক্ষণার্থীকে প্রয়োজনীয় কাগজপত্রসহ উপস্থিত থাকার অনুরোধ করা হলো।',
       createdAt: new Date().toISOString(),
     },
@@ -361,44 +362,14 @@ function getTodayDateISO(): string {
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const upstreamCache = new Map<string, ApplicationRecord>();
 
-let cachedGeminiClient: GoogleGenAI | null = null;
-let cachedGeminiKey = '';
-
-function getGeminiClient(): GoogleGenAI | null {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
+function sanitizePresetLinkPath(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed.slice(0, 180);
   }
-  if (!cachedGeminiClient || cachedGeminiKey !== apiKey) {
-    cachedGeminiClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
-    cachedGeminiKey = apiKey;
-  }
-  return cachedGeminiClient;
-}
-
-const aiChatRateLimits = new Map<string, { count: number; resetAt: number }>();
-
-function checkAiChatRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const windowMs = 5 * 60 * 1000;
-  const maxRequests = 30;
-  const existing = aiChatRateLimits.get(ip);
-  if (!existing || now > existing.resetAt) {
-    aiChatRateLimits.set(ip, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  if (existing.count >= maxRequests) {
-    return false;
-  }
-  existing.count += 1;
-  return true;
+  return undefined;
 }
 
 interface AdminCredential {
@@ -655,7 +626,7 @@ function getOrInitVapidConfig(): StoredVapidKeys | null {
   try {
     const envPub = String(process.env.VAPID_PUBLIC_KEY || '').trim();
     const envPriv = String(process.env.VAPID_PRIVATE_KEY || '').trim();
-    const envSubject = String(process.env.VAPID_SUBJECT || '').trim() || 'mailto:admin@ramuttc.local';
+    const envSubject = String(process.env.VAPID_SUBJECT || '').trim() || 'mailto:admin@fenchuganjttc.local';
     if (envPub && envPriv) {
       webpush.setVapidDetails(envSubject, envPub, envPriv);
       cachedVapidKeys = { publicKey: envPub, privateKey: envPriv, subject: envSubject };
@@ -795,7 +766,7 @@ function getSeedCourses(): CourseItem[] {
       imageUrl: '/src/assets/images/trade_driving_workshop_1797271324307.jpg',
       description: 'বাস্তব ড্রাইভিং প্রশিক্ষণ, ট্রাফিক আইন, বিআরটিএ লাইসেন্স প্রস্তুতি ও অটোমোবাইল ইঞ্জিন রক্ষণাবেক্ষণ।',
       examDate: 'To Be Announced',
-      examVenue: 'Academic Building (4th Floor), Ramu TTC.',
+      examVenue: 'Academic Building (4th Floor), Fenchuganj TTC.',
       admissionFee: 500,
     },
     {
@@ -813,7 +784,7 @@ function getSeedCourses(): CourseItem[] {
       imageUrl: '/src/assets/images/trade_electrical_solar_1797271325066.jpg',
       description: 'আবাসিক ও ইন্ডাস্ট্রিয়াল ওয়্যারিং, ডিবি বোর্ড অ্যাসেম্বলি, সোলার পিভি সিস্টেম ও ফল্ট ডায়াগনোসিস।',
       examDate: 'To Be Announced',
-      examVenue: 'Electrical Lab (2nd Floor), Ramu TTC.',
+      examVenue: 'Electrical Lab (2nd Floor), Fenchuganj TTC.',
       admissionFee: 300,
     },
     {
@@ -831,7 +802,7 @@ function getSeedCourses(): CourseItem[] {
       imageUrl: '/src/assets/images/trade_welding_metal_1797271325212.jpg',
       description: 'আর্ক, টিগ, মিগ ও পাইপ ওয়েল্ডিং (4G/6G) এবং শিপইয়ার্ড ও বিদেশের কর্মসংস্থান উপযোগী প্র্যাকটিক্যাল।',
       examDate: 'To Be Announced',
-      examVenue: 'Welding Workshop (Ground Floor), Ramu TTC.',
+      examVenue: 'Welding Workshop (Ground Floor), Fenchuganj TTC.',
       admissionFee: 300,
     },
     {
@@ -848,7 +819,7 @@ function getSeedCourses(): CourseItem[] {
       active: true,
       description: 'বাংলা ও ইংরেজি টাইপিং, এমএস অফিস, ডেটা এন্ট্রি, ইন্টারনেট ও ডিজিটাল অফিস ম্যানেজমেন্ট।',
       examDate: 'To Be Announced',
-      examVenue: 'Computer Lab (3rd Floor), Ramu TTC.',
+      examVenue: 'Computer Lab (3rd Floor), Fenchuganj TTC.',
       admissionFee: 400,
     },
   ];
@@ -896,27 +867,27 @@ function getSeedApplications(): ApplicationRecord[] {
       religion: 'ইসলাম',
       nationality: 'বাংলাদেশি',
       email: 'tarekul.islam@example.com',
-      district: 'কক্সবাজার',
-      upazila: 'রামু',
-      postOffice: 'জোয়ারিয়ানালা',
-      area: 'জোয়ারিয়ানালা, রামু',
-      presentVillageEn: 'Joarianala',
-      presentPostEn: 'Joarianala',
-      presentUpazilaEn: 'Ramu',
-      presentDistrictEn: "Cox's Bazar",
+      district: 'সিলেট',
+      upazila: 'ফেঞ্চুগঞ্জ',
+      postOffice: 'মাইজগাঁও',
+      area: 'মাইজগাঁও, ফেঞ্চুগঞ্জ',
+      presentVillageEn: 'Maijgaon',
+      presentPostEn: 'Maijgaon',
+      presentUpazilaEn: 'Fenchuganj',
+      presentDistrictEn: "Sylhet",
       sameAsPresent: true,
-      permanentVillageBn: 'জোয়ারিয়ানালা, রামু',
-      permanentPostBn: 'জোয়ারিয়ানালা',
-      permanentUpazilaBn: 'রামু',
-      permanentDistrictBn: 'কক্সবাজার',
-      permanentVillageEn: 'Joarianala',
-      permanentPostEn: 'Joarianala',
-      permanentUpazilaEn: 'Ramu',
-      permanentDistrictEn: "Cox's Bazar",
+      permanentVillageBn: 'মাইজগাঁও, ফেঞ্চুগঞ্জ',
+      permanentPostBn: 'মাইজগাঁও',
+      permanentUpazilaBn: 'ফেঞ্চুগঞ্জ',
+      permanentDistrictBn: 'সিলেট',
+      permanentVillageEn: 'Maijgaon',
+      permanentPostEn: 'Maijgaon',
+      permanentUpazilaEn: 'Fenchuganj',
+      permanentDistrictEn: "Sylhet",
       mobile: '01812345678',
       gMobile: '01812345679',
       edu: 'এইচএসসি/সমমান',
-      inst: 'রামু সরকারি কলেজ',
+      inst: 'ফেঞ্চুগঞ্জ সরকারি কলেজ',
       shift: 'সকাল শিফট',
       hasPassport: 'না',
       passportNo: '',
@@ -931,7 +902,7 @@ function getSeedApplications(): ApplicationRecord[] {
       examDate: '2027-01-12',
       examTime: '10:00 AM',
       jobReady: true,
-      preferredWorkArea: 'কক্সবাজার ও চট্টগ্রাম',
+      preferredWorkArea: 'সিলেট ও ঢাকা',
       skillsSummary: 'লাইট ভেহিকল ড্রাইভিং ও ইঞ্জিন সার্ভিসিং',
     },
     {
@@ -950,7 +921,7 @@ function getSeedApplications(): ApplicationRecord[] {
       dob: '1998-08-20',
       nid: '19982216610054321',
       maritalStatus: 'বিবাহিত',
-      district: 'কক্সবাজার',
+      district: 'সিলেট',
       upazila: 'উখিয়া',
       area: 'কোটবাজার, উখিয়া',
       mobile: '01711223344',
@@ -986,7 +957,7 @@ function getSeedApplications(): ApplicationRecord[] {
       dob: '2002-03-10',
       nid: '20022216610098765',
       maritalStatus: 'অবিবাহিত',
-      district: 'কক্সবাজার',
+      district: 'সিলেট',
       upazila: 'চকরিয়া',
       area: 'চিরিঙ্গা, চকরিয়া',
       mobile: '01855667788',
@@ -1002,7 +973,7 @@ function getSeedApplications(): ApplicationRecord[] {
       traineeStatus: 'উত্তীর্ণ ও সনদপ্রাপ্ত',
       batch: 'অক্টোবর–ডিসেম্বর ২০২৬',
       jobReady: true,
-      preferredWorkArea: 'কক্সবাজার / ঢাকা',
+      preferredWorkArea: 'সিলেট / ঢাকা',
       skillsSummary: 'হাউস ওয়্যারিং, সোলার প্যানেল ও ডিবি বোর্ড সেটআপ',
     },
     {
@@ -1021,13 +992,13 @@ function getSeedApplications(): ApplicationRecord[] {
       dob: '1999-11-05',
       nid: '19992216610067890',
       maritalStatus: 'অবিবাহিত',
-      district: 'কক্সবাজার',
-      upazila: 'রামু',
-      area: 'ফতেখাঁরকুল, রামু',
+      district: 'সিলেট',
+      upazila: 'ফেঞ্চুগঞ্জ',
+      area: 'ঘিলাছড়া, ফেঞ্চুগঞ্জ',
       mobile: '01911223344',
       gMobile: '01911223345',
       edu: 'এসএসসি/সমমান',
-      inst: 'রামু খিজারী সরকারি উচ্চ বিদ্যালয়',
+      inst: 'ফেঞ্চুগঞ্জ সরকারি উচ্চ বিদ্যালয়',
       shift: 'সকাল শিফট',
       hasPassport: 'হ্যাঁ',
       passportNo: 'A09821345',
@@ -1057,13 +1028,13 @@ function getSeedApplications(): ApplicationRecord[] {
       dob: '2000-07-12',
       nid: '20002216610044556',
       maritalStatus: 'অবিবাহিত',
-      district: 'কক্সবাজার',
-      upazila: 'রামু',
-      area: 'চাকমারকুল, রামু',
+      district: 'সিলেট',
+      upazila: 'ফেঞ্চুগঞ্জ',
+      area: 'উত্তর কুশিয়ারা, ফেঞ্চুগঞ্জ',
       mobile: '01611223344',
       gMobile: '01611223345',
       edu: 'এইচএসসি/সমমান',
-      inst: 'রামু সরকারি কলেজ',
+      inst: 'ফেঞ্চুগঞ্জ সরকারি কলেজ',
       shift: 'বিকাল শিফট',
       hasPassport: 'না',
       passportNo: '',
@@ -1093,7 +1064,7 @@ function getSeedBatches(): AdmissionBatch[] {
       applicationDeadline: '2027-01-25',
       examDate: '2027-01-30',
       examTime: '10:00 AM',
-      examVenue: 'Academic Building (4th Floor), Ramu TTC.',
+      examVenue: 'Academic Building (4th Floor), Fenchuganj TTC.',
       status: 'ভর্তি খোলা',
       createdAt: '01-Dec-2026 09:00 AM',
     },
@@ -1111,7 +1082,7 @@ function getSeedBatches(): AdmissionBatch[] {
       applicationDeadline: '2027-01-25',
       examDate: '2027-01-31',
       examTime: '10:00 AM',
-      examVenue: 'Electrical Lab (2nd Floor), Ramu TTC.',
+      examVenue: 'Electrical Lab (2nd Floor), Fenchuganj TTC.',
       status: 'ভর্তি খোলা',
       createdAt: '01-Dec-2026 09:00 AM',
     },
@@ -1129,7 +1100,7 @@ function getSeedBatches(): AdmissionBatch[] {
       applicationDeadline: '2027-01-28',
       examDate: '2027-02-02',
       examTime: '10:00 AM',
-      examVenue: 'Welding Workshop (Ground Floor), Ramu TTC.',
+      examVenue: 'Welding Workshop (Ground Floor), Fenchuganj TTC.',
       status: 'ভর্তি খোলা',
       createdAt: '01-Dec-2026 09:00 AM',
     },
@@ -1147,7 +1118,7 @@ function getSeedBatches(): AdmissionBatch[] {
       applicationDeadline: '2027-01-28',
       examDate: '2027-02-03',
       examTime: '10:00 AM',
-      examVenue: 'Computer Lab (3rd Floor), Ramu TTC.',
+      examVenue: 'Computer Lab (3rd Floor), Fenchuganj TTC.',
       status: 'ভর্তি খোলা',
       createdAt: '01-Dec-2026 09:00 AM',
     },
@@ -1161,24 +1132,60 @@ function resolveBatchApplicationFee(
   if (
     batch &&
     batch.applicationFee !== undefined &&
+    batch.applicationFee !== null &&
     Number.isFinite(Number(batch.applicationFee))
   ) {
     return Math.max(0, Math.min(50000, Math.round(Number(batch.applicationFee))));
   }
-  if (course && course.admissionFee !== undefined && Number.isFinite(Number(course.admissionFee))) {
+  if (
+    course &&
+    course.admissionFee !== undefined &&
+    course.admissionFee !== null &&
+    Number.isFinite(Number(course.admissionFee))
+  ) {
     return Math.max(0, Math.min(50000, Math.round(Number(course.admissionFee))));
   }
-  if (course?.id === 'driving-auto') return 500;
-  if (course?.id === 'computer-office') return 400;
-  if (course) return 300;
-  return 500;
+  return 0;
+}
+
+function normalizeServerDigits(raw: unknown): string {
+  return String(raw ?? '').replace(/[০-৯]/g, (d) =>
+    String('০১২৩৪৫৬৭৮৯'.indexOf(d))
+  );
 }
 
 function parseOptionalBatchFee(raw: unknown): number | undefined {
-  if (raw === undefined || raw === null || raw === '') return undefined;
-  const parsed = Number(raw);
+  if (raw === undefined || raw === null) return undefined;
+  const cleaned = normalizeServerDigits(raw).replace(/,/g, '').trim();
+  if (!cleaned) return undefined;
+  const parsed = Number(cleaned);
   if (!Number.isFinite(parsed)) return undefined;
   return Math.max(0, Math.min(50000, Math.round(parsed)));
+}
+
+function parseOptionalSeats(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const cleaned = normalizeServerDigits(raw).replace(/,/g, '').trim();
+  if (!cleaned) return undefined;
+  const parsed = Number(cleaned);
+  if (!Number.isFinite(parsed)) return undefined;
+  return Math.max(1, Math.min(5000, Math.round(parsed)));
+}
+
+function normalizeShiftsListServer(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const clean = String(item ?? '').trim().slice(0, 100);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+    if (out.length >= 10) break;
+  }
+  return out;
 }
 
 function getSeedAttendance(): AttendanceSessionRecord[] {
@@ -1198,8 +1205,8 @@ function getSeedJobs(): JobPosting[] {
     {
       id: 'job-1',
       title: 'দক্ষ গাড়ি চালক ও অটোমেকানিক (হেভি ও লাইট)',
-      company: 'কক্সবাজার পর্যটন পরিবহন লিমিটেড',
-      location: 'কক্সবাজার সদর ও মেরিন ড্রাইভ',
+      company: 'সিলেট পরিবহন লিমিটেড',
+      location: 'ফেঞ্চুগঞ্জ ও সিলেট সদর',
       category: 'ড্রাইভিং ও অটোমোবাইল',
       jobType: 'ফুল-টাইম',
       salary: '১৮,০০০ – ২৫,০০০ টাকা',
@@ -1221,7 +1228,7 @@ function getSeedJobs(): JobPosting[] {
       vacancies: 15,
       deadline: '২০২৭-০২-১৫',
       requiredCourse: 'ড্রাইভিং উইথ অটোমেকানিক্স',
-      description: 'বৈধ পাসপোর্ট ও টিটিসি প্রশিক্ষণ সনদ থাকতে হবে। প্রাথমিক বাছাই রামু টিটিসি ক্যাম্পাসে অনুষ্ঠিত হবে।',
+      description: 'বৈধ পাসপোর্ট ও টিটিসি প্রশিক্ষণ সনদ থাকতে হবে। প্রাথমিক বাছাই ফেঞ্চুগঞ্জ টিটিসি ক্যাম্পাসে অনুষ্ঠিত হবে।',
       active: true,
       createdAt: '১৩ ডিসেম্বর ২০২৬',
     },
@@ -1259,7 +1266,7 @@ function getSeedJobs(): JobPosting[] {
       id: 'job-5',
       title: 'কম্পিউটার অপারেটর ও অফিস অ্যাসিস্ট্যান্ট',
       company: 'সিবিডি ডেভেলপমেন্ট অ্যান্ড আইটি সেন্টার',
-      location: 'রামু ও কক্সবাজার শহর',
+      location: 'ফেঞ্চুগঞ্জ ও সিলেট শহর',
       category: 'অন্যান্য',
       jobType: 'ফুল-টাইম',
       salary: '১৪,০০০ – ১৮,০০০ টাকা',
@@ -1538,13 +1545,13 @@ function getSeedJobApps(): JobApplication[] {
       id: 'ja-1',
       jobId: 'job-1',
       jobTitle: 'দক্ষ গাড়ি চালক ও অটোমেকানিক (হেভি ও লাইট)',
-      company: 'কক্সবাজার পর্যটন পরিবহন লিমিটেড',
+      company: 'সিলেট পরিবহন লিমিটেড',
       ttcRoll: 'DBP-102',
       applicantName: 'সাদেকুল ইসলাম',
       mobile: '01711223344',
       trade: 'ড্রাইভিং উইথ অটোমেকানিক্স',
       experience: '২ বছর',
-      notes: 'রামু টিটিসি থেকে উত্তীর্ণ, বৈধ বিআরটিএ লাইসেন্স রয়েছে।',
+      notes: 'ফেঞ্চুগঞ্জ টিটিসি থেকে উত্তীর্ণ, বৈধ বিআরটিএ লাইসেন্স রয়েছে।',
       status: 'নিয়োগপ্রাপ্ত',
       appliedAt: '১৩ ডিসেম্বর ২০২৬',
     },
@@ -1574,7 +1581,7 @@ function getSeedEmployerRequests(): EmployerJobRequest[] {
       contactMobile: '01844556677',
       contactEmail: 'hr@seapulse-example.com',
       title: 'পর্যটন শাটল ড্রাইভার (মাইক্রোবাস)',
-      location: 'ইনানী, উখিয়া, কক্সবাজার',
+      location: 'ফেঞ্চুগঞ্জ, সিলেট',
       category: 'ড্রাইভিং ও অটোমোবাইল',
       jobType: 'ফুল-টাইম',
       salary: '২০,০০০ – ২৬,০০০ টাকা',
@@ -1650,7 +1657,7 @@ function getSeedFaculty(): FacultyMember[] {
       department: 'প্রশাসন',
       qualification: 'বিএসসি ইন মেকানিক্যাল ইঞ্জিনিয়ারিং (চুয়েট)',
       phone: '01811000101',
-      email: 'principal@ramuttc.example.org',
+      email: 'principal@fenchuganjttc.example.org',
       joiningDate: '2022-03-15',
       status: 'কর্মরত',
       bio: 'কারিগরি শিক্ষা ও দক্ষতা উন্নয়ন ব্যবস্থাপনায় ১৫ বছরের অভিজ্ঞতা।',
@@ -1666,7 +1673,7 @@ function getSeedFaculty(): FacultyMember[] {
       courseId: 'driving-auto',
       qualification: 'ডিপ্লোমা ইন অটোমোবাইল ইঞ্জিনিয়ারিং · বিআরটিএ মাস্টার ট্রেইনার',
       phone: '01811000102',
-      email: 'driving@ramuttc.example.org',
+      email: 'driving@fenchuganjttc.example.org',
       joiningDate: '2023-01-10',
       status: 'কর্মরত',
       bio: 'অটোমোবাইল ইঞ্জিন ডায়াগনস্টিক ও সেফ ড্রাইভিং প্রশিক্ষণে ১১ বছরের অভিজ্ঞতা।',
@@ -1682,7 +1689,7 @@ function getSeedFaculty(): FacultyMember[] {
       courseId: 'electrical-wiring',
       qualification: 'ডিপ্লোমা ইন ইলেকট্রিক্যাল ইঞ্জিনিয়ারিং · NTVQF Assessor',
       phone: '01811000103',
-      email: 'electrical@ramuttc.example.org',
+      email: 'electrical@fenchuganjttc.example.org',
       joiningDate: '2023-07-01',
       status: 'কর্মরত',
       bio: 'সোলার পিভি ইনস্টলেশন ও ইন্ডাস্ট্রিয়াল মোটর কন্ট্রোল বিশেষজ্ঞ।',
@@ -1698,7 +1705,7 @@ function getSeedFaculty(): FacultyMember[] {
       courseId: 'welding-fab',
       qualification: 'ডিপ্লোমা ইন মেকানিক্যাল · আন্তর্জাতিক 6G সার্টিফাইড ওয়েল্ডার',
       phone: '01811000104',
-      email: 'welding@ramuttc.example.org',
+      email: 'welding@fenchuganjttc.example.org',
       joiningDate: '2024-02-12',
       status: 'কর্মরত',
       bio: 'শিপইয়ার্ড ও ওভারসিজ প্রজেক্টে 4G/6G পাইপ ওয়েল্ডিং প্রশিক্ষক।',
@@ -1714,12 +1721,90 @@ function getSeedFaculty(): FacultyMember[] {
       courseId: 'computer-office',
       qualification: 'বিএসসি ইন সিএসই · পোর্টাল ও ডেটাবেস সমন্বয়ক',
       phone: '01886210305',
-      email: 'it@ramuttc.example.org',
+      email: 'it@fenchuganjttc.example.org',
       joiningDate: '2024-05-01',
       status: 'কর্মরত',
       bio: 'ডিজিটাল অফিস ম্যানেজমেন্ট, অনলাইন ভর্তি পোর্টাল ও আইটি সহায়তা পরিচালনা।',
       showOnPublic: true,
       createdAt: '01-Dec-2026 09:00 AM',
+    },
+  ];
+}
+
+function getSeedSupportPresetQa(): SupportPresetQa[] {
+  const now = '15-Dec-2026 10:00 AM';
+  return [
+    {
+      id: 'pqa-1',
+      question: 'কীভাবে অনলাইনে ভর্তি আবেদন করব?',
+      answer:
+        'পোর্টালের "অনলাইন আবেদন" পেজে গিয়ে পছন্দের কোর্স ও ব্যাচ নির্বাচন করে আপনার নাম, পিতা-মাতার নাম, জন্মতারিখ, NID/জন্মনিবন্ধন, মোবাইল নম্বর ও ছবি দিয়ে ফরমটি পূরণ করুন। জমা দেওয়ার পর প্রাপ্ত রোল নম্বর সংরক্ষণ করুন এবং আবেদনপত্রটি প্রিন্ট করে রাখুন।',
+      category: 'ভর্তি ও আবেদন',
+      linkLabel: 'অনলাইন আবেদন করুন',
+      linkPath: '/apply',
+      order: 1,
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'pqa-2',
+      question: 'ভর্তি ফি, কোর্সের মেয়াদ ও বয়সের সীমা কত?',
+      answer:
+        'সরকারি বিএমইটি/টিটিসি নিয়মিত ও প্রকল্পভিত্তিক কোর্সে অনলাইন আবেদন সম্পূর্ণ ফ্রি। কোর্সভেদে মেয়াদ, শিফট ও নির্ধারিত ফি ভিন্ন হতে পারে — চলমান প্রতিটি কোর্স ও ব্যাচের বিস্তারিত ফি ও বয়সের সীমা "কোর্স ও ব্যাচ" তালিকা থেকে দেখতে পারবেন।',
+      category: 'ফি ও মেয়াদ',
+      linkLabel: 'চলমান কোর্স দেখুন',
+      linkPath: '/#coursesSection',
+      order: 2,
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'pqa-3',
+      question: 'আবেদনের পর অফিসে কী কী কাগজপত্র জমা দিতে হবে?',
+      answer:
+        'অনলাইন আবেদন সম্পন্ন করার পর নিম্নোক্ত কাগজপত্র একাডেমিক ভবনের নিচতলায় (তথ্য কেন্দ্র) জমা দিতে হবে:\n- প্রিন্ট করা আবেদনপত্র\n- ২ কপি সদ্য তোলা পাসপোর্ট সাইজের ছবি\n- NID বা জন্মনিবন্ধন সনদের ফটোকপি\n- শিক্ষাগত যোগ্যতার সনদের ফটোকপি\n- প্রযোজ্য ক্ষেত্রে পাসপোর্ট বা ড্রাইভিং লাইসেন্সের ফটোকপি',
+      category: 'ভর্তি ও আবেদন',
+      linkLabel: 'আবেদনপত্র ডাউনলোড',
+      linkPath: '/download',
+      order: 3,
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'pqa-4',
+      question: 'প্রবেশপত্র ও ভর্তি পরীক্ষার ফলাফল কীভাবে দেখব?',
+      answer:
+        'হোম পেজের "আবেদনপত্র ও প্রবেশপত্র ডাউনলোড" অংশে অথবা ফলাফল পেজে আপনার রোল নম্বর/NID ও আবেদনে ব্যবহৃত মোবাইল নম্বর দিয়ে স্ট্যাটাস যাচাই করুন। নির্বাচিত হলে সাথে সাথে প্রবেশপত্র ডাউনলোড করা যাবে।',
+      category: 'পরীক্ষা ও ফলাফল',
+      linkLabel: 'ফলাফল দেখুন',
+      linkPath: '/results',
+      order: 4,
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'pqa-5',
+      question: 'প্রশিক্ষণ সনদ কি দেশে ও বিদেশে বৈধ? কীভাবে যাচাই করব?',
+      answer:
+        'হ্যাঁ, সফলভাবে প্রশিক্ষণ সম্পন্নকারীদের BMET / BTEB / NSDA মানদণ্ডে সরকারি সনদ প্রদান করা হয়, যা দেশে ও বিদেশে কর্মসংস্থানের জন্য বৈধ। পোর্টালের "সনদ যাচাই" সেকশনে সনদ নম্বর লিখে সরাসরি যাচাই করতে পারবেন।',
+      category: 'সনদপত্র',
+      linkLabel: 'সনদ যাচাই করুন',
+      linkPath: '/support?tab=verify',
+      order: 5,
+      active: true,
+      createdAt: now,
+    },
+    {
+      id: 'pqa-6',
+      question: 'তালিকায় আমার প্রশ্ন নেই — কীভাবে যোগাযোগ করব?',
+      answer:
+        'সরাসরি অফিস সময়ে ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্রের তথ্য কেন্দ্রে ফোন করতে পারেন অথবা পোর্টালের "হেল্পডেস্ক টিকিট" অংশে আপনার বিস্তারিত প্রশ্ন লিখে জমা দিন। সংশ্লিষ্ট কর্মকর্তা দ্রুত উত্তর দেবেন।',
+      category: 'যোগাযোগ ও সহায়তা',
+      linkLabel: 'হেল্পডেস্ক টিকিট খুলুন',
+      linkPath: '/support?tab=ticket',
+      order: 6,
+      active: true,
+      createdAt: now,
     },
   ];
 }
@@ -2079,7 +2164,7 @@ function getSeedAdmissionNotices(): AdmissionNoticeSheet[] {
       memoNo: '৪৯.০১.২২৬৬.০০৩.১৮.২৬/৫১৫',
       noticeDateBn: '২৬-১০-২০২৬ খ্রি.',
       officeHeadline: 'অধ্যক্ষের কার্যালয়',
-      officeContactLine: 'ওয়েব: www.ttc.ramu.coxsbazar.gov.bd, ফেসবুক: fb.com/ramuttccox',
+      officeContactLine: 'ওয়েব: www.fenchuganjttc.gov.bd, ফেসবুক: fb.com/fenchuganjttc',
       leftSloganLine1: 'দক্ষতা নিয়ে যাবো বিদেশ',
       leftSloganLine2: 'রেমিটেন্স দিয়ে গড়ব স্বদেশ',
       introText:
@@ -2124,19 +2209,19 @@ function getSeedAdmissionNotices(): AdmissionNoticeSheet[] {
 function getSeedSmsConfig(): SmsAutomationConfig {
   return {
     enabled: true,
-    senderId: 'RAMU-TTC',
+    senderId: 'FENCHUGANJ-TTC',
     autoOnApply: true,
     autoOnAdmissionSelected: true,
     autoOnMeritPublished: true,
     autoOnPaymentConfirmed: true,
     applyTemplate:
-      'অভিনন্দন {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।',
+      'অভিনন্দন {name}! ফেঞ্চুগঞ্জ টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।',
     selectedTemplate:
-      'সুখবর {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।',
+      'সুখবর {name}! ফেঞ্চুগঞ্জ টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।',
     meritTemplate:
       'অভিনন্দন {name}! {course} ভর্তি পরীক্ষার মেধাতালিকায় আপনি নির্বাচিত (মেধাক্রম #{meritRank}) হয়েছেন। রোল: {ref}। দ্রুত ভর্তি প্রক্রিয়া সম্পন্ন করুন।',
     paymentTemplate:
-      'রামু টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।',
+      'ফেঞ্চুগঞ্জ টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।',
   };
 }
 
@@ -2282,13 +2367,13 @@ function getSeedPayments(): PaymentRecord[] {
 
 function getSeedSmsLogs(): SmsNotificationRecord[] {
   const m1 =
-    'অভিনন্দন মোহাম্মদ তারেকুল ইসলাম! রামু টিটিসি-তে ড্রাইভিং উইথ অটোমেকানিক্স ভর্তি পরীক্ষার মেধাতালিকায় আপনি নির্বাচিত (মেধাক্রম #1) হয়েছেন। রোল: DBP-101।';
+    'অভিনন্দন মোহাম্মদ তারেকুল ইসলাম! ফেঞ্চুগঞ্জ টিটিসি-তে ড্রাইভিং উইথ অটোমেকানিক্স ভর্তি পরীক্ষার মেধাতালিকায় আপনি নির্বাচিত (মেধাক্রম #1) হয়েছেন। রোল: DBP-101।';
   const m2 =
-    'রামু টিটিসি পেমেন্ট নিশ্চিত: মোহাম্মদ তারেকুল ইসলাম (রোল: DBP-101), ড্রাইভিং উইথ অটোমেকানিক্স-এর ফি ৳500 (bKash) সফলভাবে পরিশোধিত হয়েছে। TrxID: BK261210A41।';
+    'ফেঞ্চুগঞ্জ টিটিসি পেমেন্ট নিশ্চিত: মোহাম্মদ তারেকুল ইসলাম (রোল: DBP-101), ড্রাইভিং উইথ অটোমেকানিক্স-এর ফি ৳500 (bKash) সফলভাবে পরিশোধিত হয়েছে। TrxID: BK261210A41।';
   const m3 =
-    'সুখবর রিয়াজ উদ্দিন! রামু টিটিসি-তে ইলেকট্রিক্যাল হাউস ওয়্যারিং ও সোলার কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: ELW-103। প্রবেশপত্র ডাউনলোড করুন।';
+    'সুখবর রিয়াজ উদ্দিন! ফেঞ্চুগঞ্জ টিটিসি-তে ইলেকট্রিক্যাল হাউস ওয়্যারিং ও সোলার কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: ELW-103। প্রবেশপত্র ডাউনলোড করুন।';
   const m4 =
-    'রামু টিটিসি পেমেন্ট নিশ্চিত: রিয়াজ উদ্দিন (রোল: ELW-103), ইলেকট্রিক্যাল হাউস ওয়্যারিং ও সোলার-এর ফি ৳300 (Nagad) সফলভাবে পরিশোধিত হয়েছে। TrxID: NG261212B82।';
+    'ফেঞ্চুগঞ্জ টিটিসি পেমেন্ট নিশ্চিত: রিয়াজ উদ্দিন (রোল: ELW-103), ইলেকট্রিক্যাল হাউস ওয়্যারিং ও সোলার-এর ফি ৳300 (Nagad) সফলভাবে পরিশোধিত হয়েছে। TrxID: NG261212B82।';
 
   return [
     {
@@ -2299,7 +2384,7 @@ function getSeedSmsLogs(): SmsNotificationRecord[] {
       mobile: '01812345678',
       eventType: 'merit_published',
       eventLabelBn: 'মেধাতালিকা প্রকাশ',
-      senderId: 'RAMU-TTC',
+      senderId: 'FENCHUGANJ-TTC',
       gatewayName: 'TTC SMS Gateway (Simulation)',
       message: m1,
       charCount: m1.length,
@@ -2316,7 +2401,7 @@ function getSeedSmsLogs(): SmsNotificationRecord[] {
       mobile: '01812345678',
       eventType: 'payment_confirmed',
       eventLabelBn: 'পেমেন্ট কনফার্মেশন',
-      senderId: 'RAMU-TTC',
+      senderId: 'FENCHUGANJ-TTC',
       gatewayName: 'TTC SMS Gateway (Simulation)',
       message: m2,
       charCount: m2.length,
@@ -2335,7 +2420,7 @@ function getSeedSmsLogs(): SmsNotificationRecord[] {
       mobile: '01855667788',
       eventType: 'admission_selected',
       eventLabelBn: 'ভর্তি নির্বাচিত',
-      senderId: 'RAMU-TTC',
+      senderId: 'FENCHUGANJ-TTC',
       gatewayName: 'TTC SMS Gateway (Simulation)',
       message: m3,
       charCount: m3.length,
@@ -2352,7 +2437,7 @@ function getSeedSmsLogs(): SmsNotificationRecord[] {
       mobile: '01855667788',
       eventType: 'payment_confirmed',
       eventLabelBn: 'পেমেন্ট কনফার্মেশন',
-      senderId: 'RAMU-TTC',
+      senderId: 'FENCHUGANJ-TTC',
       gatewayName: 'TTC SMS Gateway (Simulation)',
       message: m4,
       charCount: m4.length,
@@ -2444,7 +2529,7 @@ function dispatchSimulatedSms(params: {
     mobile: cleanMob,
     eventType: params.eventType,
     eventLabelBn: SMS_EVENT_LABELS[params.eventType] || 'বিজ্ঞপ্তি',
-    senderId: config.senderId || 'RAMU-TTC',
+    senderId: config.senderId || 'FENCHUGANJ-TTC',
     gatewayName: 'TTC SMS Gateway (Simulation)',
     message: params.message.trim().slice(0, 800),
     charCount,
@@ -3560,170 +3645,22 @@ async function startServer() {
     res.json({ settings });
   });
 
-  // Public Gemini AI Live Support Chat
-  app.post('/api/ai-support-chat', async (req, res) => {
-    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
-    if (!checkAiChatRateLimit(clientIp)) {
-      res.status(429).json({
-        status: 'error',
-        message: 'অনেকগুলো প্রশ্ন করা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।',
-      });
-      return;
-    }
+  // Public Admin-Managed Preset Q&A Help Desk
+  app.get('/api/support-presets', (_req, res) => {
+    const items = readJsonStore(SUPPORT_PRESET_QA_FILE, getSeedSupportPresetQa)
+      .filter((item) => item.active)
+      .slice()
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+    res.json({ status: 'success', items });
+  });
 
-    const body = req.body as {
-      message?: unknown;
-      history?: unknown;
-      currentPath?: unknown;
-    };
-
-    const rawMessage = typeof body?.message === 'string' ? body.message.trim() : '';
-    if (!rawMessage) {
-      res.status(400).json({
-        status: 'error',
-        message: 'অনুগ্রহ করে আপনার প্রশ্নটি লিখুন।',
-      });
-      return;
-    }
-    if (rawMessage.length > 1200) {
-      res.status(400).json({
-        status: 'error',
-        message: 'প্রশ্নটি সর্বোচ্চ ১২০০ অক্ষরের মধ্যে সংক্ষিপ্ত করুন।',
-      });
-      return;
-    }
-
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
-        status: 'error',
-        code: 'MISSING_API_KEY',
-        message:
-          'এআই সহায়তা সেবাটি বর্তমানে সক্রিয় নয়। সরাসরি সহায়তার জন্য তথ্য কেন্দ্রে যোগাযোগ করুন অথবা সহায়তা টিকিট জমা দিন।',
-      });
-      return;
-    }
-
-    const safeHistory: Array<{ role: 'user' | 'model'; text: string }> = [];
-    if (Array.isArray(body?.history)) {
-      for (const entry of body.history.slice(-10)) {
-        if (
-          entry &&
-          typeof entry === 'object' &&
-          ((entry as { role?: unknown }).role === 'user' ||
-            (entry as { role?: unknown }).role === 'model') &&
-          typeof (entry as { text?: unknown }).text === 'string'
-        ) {
-          const text = (entry as { text: string }).text.trim().slice(0, 1500);
-          if (text) {
-            safeHistory.push({
-              role: (entry as { role: 'user' | 'model' }).role,
-              text,
-            });
-          }
-        }
-      }
-    }
-
-    const currentPath =
-      typeof body?.currentPath === 'string' ? body.currentPath.trim().slice(0, 64) : '/';
-
-    const settings = { ...DEFAULT_SITE_SETTINGS, ...readJsonStore(SETTINGS_FILE, getSeedSettings) };
-    const courses = readJsonStore(COURSES_FILE, getSeedCourses).filter((c) => c.active);
-    const batches = readJsonStore(BATCHES_FILE, getSeedBatches);
-    const notices = readJsonStore(NOTICES_FILE, getSeedNotices);
-
-    const coursesSummary = courses
-      .map((c) => {
-        const openBatch = batches.find((b) => b.courseId === c.id && b.status === 'ভর্তি খোলা');
-        const batchInfo = openBatch
-          ? `ব্যাচ: ${openBatch.title} (${openBatch.level}), শেষ তারিখ: ${openBatch.applicationDeadline}, ভর্তি পরীক্ষা: ${openBatch.examDate} (${openBatch.examTime}), ভেন্যু: ${openBatch.examVenue}`
-          : 'ব্যাচ: পরবর্তী বিজ্ঞপ্তি অনুযায়ী';
-        return `- ${c.titleBn} (${c.titleEn}) | কোড: ${c.codePrefix} | মেয়াদ: ${c.duration} | আসন: ${c.seats}টি | বয়স: ${c.minAge}–${c.maxAge} বছর | শিফট: ${c.shifts.join(', ')} | বিবরণ: ${c.description || ''} | ${batchInfo}`;
-      })
-      .join('\n');
-
-    const noticesSummary = notices.map((n) => `- ${n.text}`).join('\n');
-
-    const systemInstruction = `আপনি "${settings.instituteNameBn}" (${settings.instituteNameEn})-এর অফিশিয়াল ডিজিটাল ভর্তি ও প্রশিক্ষণার্থী সহায়তা সহকারী।
-প্রতিষ্ঠান পরিচিতি: গণপ্রজাতন্ত্রী বাংলাদেশ সরকারের প্রবাসী কল্যাণ ও বৈদেশিক কর্মসংস্থান মন্ত্রণালয়ের অধীন জনশক্তি কর্মসংস্থান ও প্রশিক্ষণ ব্যুরো (BMET) পরিচালিত সরকারি কারিগরি প্রশিক্ষণ কেন্দ্র।
-ঠিকানা: ${settings.addressBn} | অফিস সময়: ${settings.officeHours} | হেল্পলাইন: ${settings.supportPhone} (${settings.supportName}, ${settings.supportRole})।
-বর্তমান সেশন: ${settings.sessionLabel} | ব্যবহারকারী এখন পোর্টালের "${currentPath}" পেজে আছেন।
-
-চলমান প্রশিক্ষণ কোর্স ও ব্যাচসমূহ:
-${coursesSummary}
-
-ভর্তি ও আবেদনের নিয়মাবলি:
-1. অনলাইনে আবেদন (/apply পেজ): সম্পূর্ণ বিনামূল্যে অনলাইনে আবেদন ফরম পূরণ করা যায়। একই NID বা মোবাইল নম্বর দিয়ে একটি সেশনে শুধুমাত্র একবার আবেদন করা যায়।
-2. ফি ও ভাতা: সরকারি বিএমইটি/টিটিসি নিয়মিত ও প্রকল্পভিত্তিক (যেমন ASSET/SEIP/নিয়মিত) প্রশিক্ষণ কোর্সে ভর্তি আবেদন সম্পূর্ণ ফ্রি। সরকারি প্রকল্পের আওতায় বিনা খরচে প্রশিক্ষণ ও উপস্থিতি সাপেক্ষে সরকারি নিয়মানুযায়ী প্রশিক্ষণ/যাতায়াত ভাতা প্রদান করা হয়; নিয়মিত শর্ট কোর্সের ক্ষেত্রে শুধুমাত্র নির্ধারিত সরকারি ভর্তি/রেজিস্ট্রেশন ফি অফিস কাউন্টারে প্রযোজ্য হয়। কোনো দালাল বা অতিরিক্ত ফি-এর প্রয়োজন নেই।
-3. কাগজপত্র জমা: অনলাইন আবেদনের পর আবেদনপত্র প্রিন্ট করে (/download পেজ থেকে) ২ কপি সদ্য তোলা পাসপোর্ট সাইজের ছবি, NID/জন্মনিবন্ধন, শিক্ষাগত যোগ্যতার সনদ এবং প্রযোজ্য ক্ষেত্রে পাসপোর্ট/বিআরটিএ লাইসেন্সের ফটোকপিসহ একাডেমিক ভবনের নিচতলায় (তথ্য কেন্দ্র) জমা দিতে হবে।
-4. প্রবেশপত্র ও ফলাফল: হোম পেজে রোল নম্বর বা NID এবং আবেদনে ব্যবহৃত মোবাইল নম্বর দিয়ে স্ট্যাটাস দেখা ও নির্বাচিত হলে প্রবেশপত্র ডাউনলোড করা যায়।
-5. সনদের বৈধতা ও যাচাই: প্রশিক্ষণ শেষে বিএমইটি (BMET) ও বিটিইবি (BTEB)/NTVQF মানদণ্ডে সরকারি সনদ প্রদান করা হয়, যা দেশ-বিদেশে কর্মসংস্থানের জন্য বৈধ এবং পোর্টালের "সহায়তা ও যাচাই" (/support?tab=verify) পেজে সনদ বা রোল নম্বর দিয়ে অনলাইনে যাচাই করা যায়।
-6. কর্মসংস্থান: প্রশিক্ষণার্থীরা "জব সেবা" (/jobs) পেজ থেকে সরাসরি অনুমোদিত দেশি-বিদেশি চাকরিতে আবেদন করতে পারেন।
-
-জরুরি নোটিশ:
-${noticesSummary}
-
-উত্তর প্রদানের নির্দেশনা:
-- সর্বদা ভদ্র, স্পষ্ট ও সহজ বাংলায় উত্তর দিন (ব্যবহারকারী ইংরেজিতে প্রশ্ন করলে ইংরেজিতে উত্তর দিন)।
-- উত্তর সংক্ষিপ্ত, গুছানো এবং বাস্তবসম্মত রাখুন (৩–৫টি ছোট পয়েন্ট বা ২টি সংক্ষিপ্ত অনুচ্ছেদ)।
-- কোর্স নির্বাচনে সাহায্য করার সময় আগ্রহ, বয়সসীমা, শিক্ষাগত যোগ্যতা ও ক্যারিয়ার লক্ষ্য (দেশে চাকরি বনাম বিদেশে কর্মসংস্থান) অনুযায়ী নির্দিষ্ট ট্রেড সুপারিশ করুন।
-- প্রয়োজনে পোর্টালের সঠিক পেজের নাম উল্লেখ করুন (যেমন: অনলাইন আবেদন (/apply), সনদ যাচাই (/support?tab=verify), হেল্পডেস্ক টিকিট (/support?tab=ticket), জব সেবা (/jobs))।
-- উপরের তথ্যের বাইরে কোনো ফি, তারিখ বা নীতিমালা নিজে থেকে অনুমান করে বলবেন না; নিশ্চিত না হলে তথ্য কেন্দ্র (${settings.supportPhone}) বা অফিসে যোগাযোগ করতে বলুন।`;
-
-    try {
-      const contents = [
-        ...safeHistory.map((item) => ({
-          role: item.role,
-          parts: [{ text: item.text }],
-        })),
-        {
-          role: 'user' as const,
-          parts: [{ text: rawMessage }],
-        },
-      ];
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents,
-        config: {
-          systemInstruction,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      });
-
-      const reply = (response.text || '').trim();
-      if (!reply) {
-        res.status(502).json({
-          status: 'error',
-          message: 'এই মুহূর্তে উত্তর তৈরি করা যায়নি। অনুগ্রহ করে আবার প্রশ্ন করুন।',
-        });
-        return;
-      }
-
-      res.json({ status: 'success', reply });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error('Gemini support chat error:', msg);
-      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED')) {
-        res.status(429).json({
-          status: 'error',
-          message: 'এআই সহকারীর দৈনিক কোটা সাময়িকভাবে পূর্ণ হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।',
-        });
-        return;
-      }
-      if (msg.includes('403') || msg.includes('API_KEY_INVALID') || msg.includes('PERMISSION_DENIED')) {
-        res.status(503).json({
-          status: 'error',
-          message: 'এআই সেবা সংযোগ যাচাই করা যায়নি। হেল্পডেস্ক বা সরাসরি ফোনে যোগাযোগ করুন।',
-        });
-        return;
-      }
-      res.status(502).json({
-        status: 'error',
-        message: 'সার্ভারের সাথে সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।',
-      });
-    }
+  // Retired free-form AI live chat endpoint (replaced by admin-managed preset Q&A)
+  app.post('/api/ai-support-chat', (_req, res) => {
+    res.status(410).json({
+      status: 'error',
+      code: 'LIVE_CHAT_DISABLED',
+      message: 'লাইভ চ্যাট বন্ধ রয়েছে। অনুগ্রহ করে সহায়তা ডেস্কের প্রিসেট প্রশ্নোত্তর তালিকা ব্যবহার করুন।',
+    });
   });
 
   // Public Certificate Verification (exact Certificate No only; father's name omitted)
@@ -5328,7 +5265,7 @@ ${noticesSummary}
       body: [
         `প্রিয় ${record.nameBn},`,
         '',
-        `কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু-তে "${record.courseName || 'প্রশিক্ষণ কোর্স'}" (${record.batch || 'চলমান ব্যাচ'}) কোর্সে আপনার অনলাইন ভর্তি আবেদন সফলভাবে গৃহীত হয়েছে।`,
+        `ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্রে "${record.courseName || 'প্রশিক্ষণ কোর্স'}" (${record.batch || 'চলমান ব্যাচ'}) কোর্সে আপনার অনলাইন ভর্তি আবেদন সফলভাবে গৃহীত হয়েছে।`,
         `আপনার আবেদন রোল নম্বর: ${record.ref}`,
         '',
         'পরবর্তী আপডেট, পেমেন্ট নিশ্চিতকরণ এবং পরীক্ষার ফলাফল এই ইনবক্সেই পাবেন।',
@@ -5856,7 +5793,14 @@ ${noticesSummary}
         (b.title === appRecord.batch && b.courseId === appRecord.courseId)
     );
     const serverFee = resolveBatchApplicationFee(matchedBatch, matchedCourse);
-    const lockedAmount = serverFee > 0 ? Math.round(serverFee) : 500;
+    if (serverFee <= 0) {
+      res.status(400).json({
+        status: 'error',
+        message: 'এই ব্যাচে আবেদন ফি বিনামূল্যে (৳০)। অনলাইন পেমেন্টের প্রয়োজন নেই।',
+      });
+      return;
+    }
+    const lockedAmount = Math.round(serverFee);
 
     const liveCaps = getLiveGatewayCapabilities();
     const isLive = liveCaps[body.provider];
@@ -5962,7 +5906,14 @@ ${noticesSummary}
           (b.title === appRecord.batch && b.courseId === appRecord.courseId)
       );
       const serverFee = resolveBatchApplicationFee(matchedBatch, matchedCourse);
-      expectedAmount = serverFee > 0 ? Math.round(serverFee) : 500;
+      if (serverFee <= 0) {
+        res.status(400).json({
+          status: 'error',
+          message: 'এই ব্যাচে আবেদন ফি বিনামূল্যে (৳০)। কোনো পেমেন্ট যাচাইয়ের প্রয়োজন নেই।',
+        });
+        return;
+      }
+      expectedAmount = Math.round(serverFee);
     }
 
     // Replay / double-spend protection
@@ -6442,13 +6393,11 @@ ${noticesSummary}
         (b.title === appRecord.batch && b.courseId === appRecord.courseId)
     );
     const resolvedBatchFee = resolveBatchApplicationFee(matchedBatch, matchedCourse);
-    const requestedAmount = Number(body.amount);
+    const requestedAmount = Number(normalizeServerDigits(body.amount));
     const amount =
-      Number.isFinite(requestedAmount) && requestedAmount >= 50 && requestedAmount <= 50000
+      Number.isFinite(requestedAmount) && requestedAmount >= 0 && requestedAmount <= 50000
         ? Math.round(requestedAmount)
-        : resolvedBatchFee > 0
-          ? resolvedBatchFee
-          : 500;
+        : Math.max(0, resolvedBatchFee);
 
     const payerMobile = body.payerMobile ? normalizePhone(body.payerMobile) : inputMobile;
     if (
@@ -7349,7 +7298,7 @@ ${noticesSummary}
         `প্রিয় ${prof.nameBn},`,
         '',
         'আপনার স্টুডেন্ট প্রোফাইলের পাসওয়ার্ড সফলভাবে রিসেট করা হয়েছে।',
-        'আপনি যদি এই পরিবর্তন না করে থাকেন, তাহলে অবিলম্বে টিটিসি রামু অফিসের সাথে যোগাযোগ করুন।',
+        'আপনি যদি এই পরিবর্তন না করে থাকেন, তাহলে অবিলম্বে ফেঞ্চুগঞ্জ টিটিসি অফিসের সাথে যোগাযোগ করুন।',
       ].join('\n'),
       label: 'জরুরি',
     });
@@ -8630,13 +8579,9 @@ ${noticesSummary}
       courses: scopedCourses.map((c) => ({
         ...c,
         admissionFee:
-          c.admissionFee !== undefined
-            ? c.admissionFee
-            : c.id === 'driving-auto'
-              ? 500
-              : c.id === 'computer-office'
-                ? 400
-                : 300,
+          c.admissionFee !== undefined && Number.isFinite(Number(c.admissionFee))
+            ? Math.max(0, Math.min(50000, Math.round(Number(c.admissionFee))))
+            : 0,
       })),
       batches: scopedBatches.map((b) => ({
         ...b,
@@ -8815,6 +8760,68 @@ ${noticesSummary}
       jobCircularTemplate: isValidPdfTemplateId(body.jobCircularTemplate)
         ? body.jobCircularTemplate
         : current.jobCircularTemplate || 'classic',
+      receiptDesign: (() => {
+        const raw = body.receiptDesign;
+        if (!raw || typeof raw !== 'object') return current.receiptDesign;
+        const prev = current.receiptDesign;
+        const VALID_TEMPLATES = new Set([
+          'classic',
+          'dual_copy',
+          'thermal',
+          'minimal',
+          'modern_card',
+          'govt_border',
+        ]);
+        const VALID_HEADER_BG = new Set(['white', 'tinted', 'solid']);
+        const VALID_BORDER = new Set(['solid', 'double', 'rounded', 'dashed', 'minimal']);
+        const VALID_FONT_SCALE = new Set(['compact', 'normal', 'large']);
+        const VALID_LOGO_LAYOUT = new Set(['left', 'dual', 'center', 'right']);
+        const VALID_LOGO_SHAPE = new Set(['square', 'circle', 'rounded']);
+        const VALID_WM_TYPE = new Set(['logo', 'text']);
+        const safeLogo = (val: unknown, fallback = ''): string => {
+          if (val === undefined) return fallback;
+          const trimmed = String(val).trim();
+          if (trimmed === '') return '';
+          return sanitizeImageDataUrl(trimmed) ?? fallback;
+        };
+        const safeOpacity = (val: unknown, fallback: number): number => {
+          if (val === undefined) return fallback;
+          const n = Number(val);
+          if (!Number.isFinite(n)) return fallback;
+          return Math.max(0.03, Math.min(0.2, Math.round(n * 100) / 100));
+        };
+        const pick = <T extends string>(val: unknown, set: Set<string>, fallback: T): T => {
+          const s = String(val ?? '').trim();
+          return set.has(s) ? (s as T) : fallback;
+        };
+        return {
+          defaultTemplate: pick(raw.defaultTemplate, VALID_TEMPLATES, prev?.defaultTemplate || 'classic'),
+          primaryColor: safeHex(raw.primaryColor, prev?.primaryColor || '#0c3b2e'),
+          accentColor: safeHex(raw.accentColor, prev?.accentColor || '#f59e0b'),
+          headerBgStyle: pick(raw.headerBgStyle, VALID_HEADER_BG, prev?.headerBgStyle || 'white'),
+          borderStyle: pick(raw.borderStyle, VALID_BORDER, prev?.borderStyle || 'solid'),
+          fontScale: pick(raw.fontScale, VALID_FONT_SCALE, prev?.fontScale || 'normal'),
+          logoLayout: pick(raw.logoLayout, VALID_LOGO_LAYOUT, prev?.logoLayout || 'left'),
+          logoSizePx: safeNumRange(raw.logoSizePx, prev?.logoSizePx ?? 48, 36, 76),
+          logoShape: pick(raw.logoShape, VALID_LOGO_SHAPE, prev?.logoShape || 'rounded'),
+          primaryLogoUrl: safeLogo(raw.primaryLogoUrl, prev?.primaryLogoUrl || ''),
+          secondaryLogoUrl: safeLogo(raw.secondaryLogoUrl, prev?.secondaryLogoUrl || ''),
+          showSecondaryLogo: safeBool(raw.showSecondaryLogo, prev?.showSecondaryLogo ?? false),
+          showWatermark: safeBool(raw.showWatermark, prev?.showWatermark ?? true),
+          watermarkType: pick(raw.watermarkType, VALID_WM_TYPE, prev?.watermarkType || 'logo'),
+          watermarkText: safeStr(raw.watermarkText, prev?.watermarkText ?? 'ফেঞ্চুগঞ্জ টিটিসি', 80),
+          watermarkOpacity: safeOpacity(raw.watermarkOpacity, prev?.watermarkOpacity ?? 0.06),
+          showQrCode: safeBool(raw.showQrCode, prev?.showQrCode ?? true),
+          showAmountInWordsEn: safeBool(raw.showAmountInWordsEn, prev?.showAmountInWordsEn ?? true),
+          showStaggeredSignatures: safeBool(raw.showStaggeredSignatures, prev?.showStaggeredSignatures ?? true),
+          showPrincipalSignatureImg: safeBool(raw.showPrincipalSignatureImg, prev?.showPrincipalSignatureImg ?? true),
+          headerTopLine: safeStr(raw.headerTopLine, prev?.headerTopLine ?? 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার · BMET পরিচালিত', 140),
+          footerNote: safeStr(raw.footerNote, prev?.footerNote ?? 'এটি একটি অফিসিয়াল রশিদ। অনুগ্রহ করে সংরক্ষণ করুন।', 240),
+          signLeftLabel: safeStr(raw.signLeftLabel, prev?.signLeftLabel ?? 'প্রদানকারীর স্বাক্ষর', 60),
+          signMiddleLabel: safeStr(raw.signMiddleLabel, prev?.signMiddleLabel ?? 'আদায়কারী / হিসাবরক্ষক', 60),
+          signRightLabel: safeStr(raw.signRightLabel, prev?.signRightLabel ?? 'অধ্যক্ষ / দায়িত্বপ্রাপ্ত কর্মকর্তা', 60),
+        };
+      })(),
       // Theme & Appearance
       themePrimaryColor: safeHex(body.themePrimaryColor, current.themePrimaryColor || '#0b4334'),
       themeSecondaryColor: safeHex(
@@ -8915,6 +8922,8 @@ ${noticesSummary}
     const parsedFee = parseOptionalBatchFee(body.applicationFee);
     const resolvedFee =
       parsedFee !== undefined ? parsedFee : resolveBatchApplicationFee(undefined, course);
+    const parsedSeats = parseOptionalSeats(body.seats);
+    const normalizedShifts = normalizeShiftsListServer(body.shifts);
 
     const item: AdmissionBatch = {
       id: `batch-${Date.now()}`,
@@ -8927,13 +8936,19 @@ ${noticesSummary}
       courseName: course?.titleBn || String(body.courseName || 'প্রশিক্ষণ কোর্স').trim(),
       level: String(body.level || 'NTVQF Level-1').trim(),
       cycleNo: String(body.cycleNo || '').trim(),
-      seats: Number(body.seats) || course?.seats || 30,
+      seats: parsedSeats ?? course?.seats ?? 30,
       applicationFee: resolvedFee,
+      shifts:
+        normalizedShifts.length > 0
+          ? normalizedShifts
+          : course?.shifts && course.shifts.length > 0
+            ? [...course.shifts]
+            : undefined,
       applicationStart: String(body.applicationStart || getTodayDateISO()).trim(),
       applicationDeadline: String(body.applicationDeadline).trim(),
       examDate: String(body.examDate || 'To Be Announced').trim(),
       examTime: String(body.examTime || '10:00 AM').trim(),
-      examVenue: String(body.examVenue || course?.examVenue || 'Academic Building, Ramu TTC.').trim(),
+      examVenue: String(body.examVenue || course?.examVenue || 'Academic Building, Fenchuganj TTC.').trim(),
       status: (body.status as BatchStatus) || 'ভর্তি খোলা',
       createdAt: formatNow(),
     };
@@ -8941,6 +8956,111 @@ ${noticesSummary}
     batches.unshift(item);
     writeJsonStore(BATCHES_FILE, batches);
     res.json({ status: 'success', batch: item });
+  });
+
+  app.post('/api/admin/batches/bulk', requireAdminAuth, (req: AdminAuthRequest, res) => {
+    const rawItems = Array.isArray(req.body?.items) ? (req.body.items as Array<Record<string, unknown>>) : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ status: 'error', message: 'বাল্ক তৈরির জন্য কমপক্ষে ১টি ব্যাচের তথ্য দিন।' });
+      return;
+    }
+    const courses = readJsonStore(COURSES_FILE, getSeedCourses);
+    const batches = readJsonStore(BATCHES_FILE, getSeedBatches);
+    const created: AdmissionBatch[] = [];
+    const skipped: Array<{ row: number; reason: string }> = [];
+    const allowedStatuses: BatchStatus[] = ['ভর্তি খোলা', 'চলমান', 'ভর্তি বন্ধ', 'সমাপ্ত'];
+
+    rawItems.slice(0, 200).forEach((raw, idx) => {
+      const rowNum = idx + 1;
+      const title = String(raw.title || '').trim();
+      const deadline = String(raw.applicationDeadline || '').trim();
+      const courseToken = String(raw.courseId || raw.courseRef || raw.courseName || '').trim();
+      if (!title) {
+        skipped.push({ row: rowNum, reason: 'ব্যাচের নাম খালি।' });
+        return;
+      }
+      if (!deadline) {
+        skipped.push({ row: rowNum, reason: `"${title}": আবেদনের শেষ তারিখ নেই।` });
+        return;
+      }
+      const lowerToken = courseToken.toLowerCase();
+      const course =
+        courses.find((c) => c.id.toLowerCase() === lowerToken) ||
+        courses.find((c) => c.codePrefix.toLowerCase() === lowerToken) ||
+        courses.find((c) => c.titleBn.trim().toLowerCase() === lowerToken) ||
+        courses.find((c) => c.titleEn.trim().toLowerCase() === lowerToken) ||
+        (courseToken ? courses.find((c) => c.titleBn.toLowerCase().includes(lowerToken)) : undefined);
+      if (!course) {
+        skipped.push({
+          row: rowNum,
+          reason: `"${title}": কোর্স (${courseToken || 'খালি'}) খুঁজে পাওয়া যায়নি।`,
+        });
+        return;
+      }
+      const parsedFee = parseOptionalBatchFee(raw.applicationFee);
+      const resolvedFee =
+        parsedFee !== undefined ? parsedFee : resolveBatchApplicationFee(undefined, course);
+      const parsedSeats = parseOptionalSeats(raw.seats);
+      const rawShifts = Array.isArray(raw.shifts)
+        ? raw.shifts
+        : typeof raw.shifts === 'string' && raw.shifts.trim()
+          ? raw.shifts.split(/[|;]/g)
+          : [];
+      const normalizedShifts = normalizeShiftsListServer(rawShifts);
+      const statusCandidate = String(raw.status || 'ভর্তি খোলা').trim() as BatchStatus;
+      const safeStatus = allowedStatuses.includes(statusCandidate) ? statusCandidate : 'ভর্তি খোলা';
+      const batchCode = String(
+        raw.batchCode || `${course.codePrefix}-${batches.length + created.length + 1}`
+      )
+        .trim()
+        .toUpperCase();
+
+      const item: AdmissionBatch = {
+        id: `batch-${Date.now()}-${idx}`,
+        batchCode,
+        title,
+        courseId: course.id,
+        courseName: course.titleBn,
+        level: String(raw.level || 'NTVQF Level-1').trim(),
+        cycleNo: String(raw.cycleNo || '').trim(),
+        seats: parsedSeats ?? course.seats ?? 30,
+        applicationFee: resolvedFee,
+        shifts:
+          normalizedShifts.length > 0
+            ? normalizedShifts
+            : course.shifts && course.shifts.length > 0
+              ? [...course.shifts]
+              : undefined,
+        applicationStart: String(raw.applicationStart || getTodayDateISO()).trim(),
+        applicationDeadline: deadline,
+        examDate: String(raw.examDate || 'To Be Announced').trim(),
+        examTime: String(raw.examTime || '10:00 AM').trim(),
+        examVenue: String(raw.examVenue || course.examVenue || 'Academic Building, Fenchuganj TTC.').trim(),
+        status: safeStatus,
+        createdAt: formatNow(),
+      };
+      created.push(item);
+    });
+
+    if (created.length === 0) {
+      res.status(400).json({
+        status: 'error',
+        message: skipped[0]?.reason || 'কোনো বৈধ ব্যাচ পাওয়া যায়নি।',
+        skipped,
+      });
+      return;
+    }
+
+    batches.unshift(...created);
+    writeJsonStore(BATCHES_FILE, batches);
+    appendActivityLog(
+      'ভর্তি ব্যাচ',
+      'বাল্ক ব্যাচ তৈরি সম্পন্ন',
+      `মোট ${created.length}টি ব্যাচ তৈরি, ${skipped.length}টি বাদ`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+    res.json({ status: 'success', createdCount: created.length, created, skipped });
   });
 
   app.patch('/api/admin/batches/:id', requireAdminAuth, (req, res) => {
@@ -8951,29 +9071,50 @@ ${noticesSummary}
       res.status(404).json({ status: 'error', message: 'ব্যাচটি পাওয়া যায়নি।' });
       return;
     }
+    const courses = readJsonStore(COURSES_FILE, getSeedCourses);
     const body = req.body as Partial<AdmissionBatch> & { syncToApplications?: boolean };
+    const prevBatch = batches[idx];
+    const nextCourse = body.courseId ? courses.find((c) => c.id === body.courseId) : undefined;
     const parsedFee = parseOptionalBatchFee(body.applicationFee);
+    const parsedSeats = parseOptionalSeats(body.seats);
+    const hasShiftsUpdate = Array.isArray(body.shifts);
+    const normalizedShifts = hasShiftsUpdate ? normalizeShiftsListServer(body.shifts) : undefined;
     const updated: AdmissionBatch = {
-      ...batches[idx],
-      title: body.title !== undefined ? String(body.title).trim() : batches[idx].title,
-      level: body.level !== undefined ? String(body.level).trim() : batches[idx].level,
-      cycleNo: body.cycleNo !== undefined ? String(body.cycleNo).trim() : batches[idx].cycleNo,
-      seats: body.seats !== undefined ? Number(body.seats) : batches[idx].seats,
+      ...prevBatch,
+      batchCode:
+        body.batchCode !== undefined
+          ? String(body.batchCode).trim().toUpperCase() || prevBatch.batchCode
+          : prevBatch.batchCode,
+      title: body.title !== undefined ? String(body.title).trim() || prevBatch.title : prevBatch.title,
+      courseId: nextCourse ? nextCourse.id : body.courseId !== undefined ? String(body.courseId).trim() || prevBatch.courseId : prevBatch.courseId,
+      courseName: nextCourse
+        ? nextCourse.titleBn
+        : body.courseName !== undefined
+          ? String(body.courseName).trim() || prevBatch.courseName
+          : prevBatch.courseName,
+      level: body.level !== undefined ? String(body.level).trim() : prevBatch.level,
+      cycleNo: body.cycleNo !== undefined ? String(body.cycleNo).trim() : prevBatch.cycleNo,
+      seats: parsedSeats !== undefined ? parsedSeats : prevBatch.seats,
       applicationFee:
-        parsedFee !== undefined ? parsedFee : batches[idx].applicationFee,
+        parsedFee !== undefined ? parsedFee : prevBatch.applicationFee,
+      shifts: hasShiftsUpdate
+        ? normalizedShifts && normalizedShifts.length > 0
+          ? normalizedShifts
+          : undefined
+        : prevBatch.shifts,
       applicationStart:
         body.applicationStart !== undefined
           ? String(body.applicationStart).trim()
-          : batches[idx].applicationStart,
+          : prevBatch.applicationStart,
       applicationDeadline:
         body.applicationDeadline !== undefined
           ? String(body.applicationDeadline).trim()
-          : batches[idx].applicationDeadline,
-      examDate: body.examDate !== undefined ? String(body.examDate).trim() : batches[idx].examDate,
-      examTime: body.examTime !== undefined ? String(body.examTime).trim() : batches[idx].examTime,
+          : prevBatch.applicationDeadline,
+      examDate: body.examDate !== undefined ? String(body.examDate).trim() : prevBatch.examDate,
+      examTime: body.examTime !== undefined ? String(body.examTime).trim() : prevBatch.examTime,
       examVenue:
-        body.examVenue !== undefined ? String(body.examVenue).trim() : batches[idx].examVenue,
-      status: body.status !== undefined ? body.status : batches[idx].status,
+        body.examVenue !== undefined ? String(body.examVenue).trim() : prevBatch.examVenue,
+      status: body.status !== undefined ? body.status : prevBatch.status,
     };
 
     batches[idx] = updated;
@@ -8982,11 +9123,13 @@ ${noticesSummary}
     if (body.syncToApplications) {
       const apps = readJsonStore(APPS_FILE, getSeedApplications);
       const nextApps = apps.map((a) =>
-        a.batchId === updated.id || a.batch === updated.title
+        a.batchId === updated.id || a.batch === prevBatch.title || a.batch === updated.title
           ? {
               ...a,
               batchId: updated.id,
               batch: updated.title,
+              courseId: updated.courseId,
+              courseName: updated.courseName,
               level: updated.level,
               cycleNo: updated.cycleNo,
               examDate: updated.examDate,
@@ -9129,7 +9272,7 @@ ${noticesSummary}
             recipientName: student.nameBn,
             mobile: student.mobile,
             eventType: 'custom',
-            message: `প্রিয় ${student.nameBn}, ${date} তারিখে আপনি ক্লাসে অনুপস্থিত ছিলেন। নিয়মিত উপস্থিত থাকার অনুরোধ করা হলো। — রামু টিটিসি`,
+            message: `প্রিয় ${student.nameBn}, ${date} তারিখে আপনি ক্লাসে অনুপস্থিত ছিলেন। নিয়মিত উপস্থিত থাকার অনুরোধ করা হলো। — ফেঞ্চুগঞ্জ টিটিসি`,
             autoTriggered: true,
           });
           smsSentCount += 1;
@@ -9679,6 +9822,8 @@ ${noticesSummary}
     }
     const settings = { ...DEFAULT_SITE_SETTINGS, ...readJsonStore(SETTINGS_FILE, getSeedSettings) };
     const courses = readJsonStore(COURSES_FILE, getSeedCourses);
+    const normalizedShifts = normalizeShiftsListServer(body.shifts);
+    const parsedAdmissionFee = parseOptionalBatchFee(body.admissionFee);
     const item: CourseItem = {
       id: `course-${Date.now()}`,
       codePrefix: String(body.codePrefix).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'TTC',
@@ -9686,19 +9831,19 @@ ${noticesSummary}
       titleEn: String(body.titleEn || body.titleBn).trim(),
       session: String(body.session || settings.sessionLabel || 'জানুয়ারি–মার্চ ২০২৭').trim(),
       duration: String(body.duration || '৩ মাস').trim(),
-      seats: Number(body.seats) || 30,
-      minAge: Number(body.minAge) || 18,
-      maxAge: Number(body.maxAge) || 45,
+      seats: parseOptionalSeats(body.seats) ?? 30,
+      minAge: Number(normalizeServerDigits(body.minAge)) || 18,
+      maxAge: Number(normalizeServerDigits(body.maxAge)) || 45,
       shifts:
-        Array.isArray(body.shifts) && body.shifts.length > 0
-          ? body.shifts
+        normalizedShifts.length > 0
+          ? normalizedShifts
           : ['সকাল শিফট (৯টা থেকে ১টা)', 'বিকাল শিফট (২টা থেকে ৬টা)'],
       active: typeof body.active === 'boolean' ? body.active : true,
       imageUrl: String(body.imageUrl || '').trim() || undefined,
       description: String(body.description || '').trim(),
       examDate: String(body.examDate || 'To Be Announced').trim(),
-      examVenue: String(body.examVenue || 'Academic Building, Ramu TTC.').trim(),
-      admissionFee: body.admissionFee !== undefined ? Math.max(0, Number(body.admissionFee) || 0) : 500,
+      examVenue: String(body.examVenue || 'Academic Building, Fenchuganj TTC.').trim(),
+      admissionFee: parsedAdmissionFee ?? 0,
       category: String(body.category || '').trim() || undefined,
       eligibility: String(body.eligibility || '').trim() || undefined,
       syllabus: String(body.syllabus || '').trim() || undefined,
@@ -9707,6 +9852,178 @@ ${noticesSummary}
     courses.push(item);
     writeJsonStore(COURSES_FILE, courses);
     res.json({ status: 'success', course: item });
+  });
+
+  app.post('/api/admin/courses/bulk', requireAdminAuth, (req: AdminAuthRequest, res) => {
+    const rawItems = Array.isArray(req.body?.items) ? (req.body.items as Array<Record<string, unknown>>) : [];
+    const duplicateMode: 'skip' | 'update' =
+      req.body?.duplicateMode === 'update' ? 'update' : 'skip';
+    if (rawItems.length === 0) {
+      res.status(400).json({ status: 'error', message: 'বাল্ক তৈরির জন্য কমপক্ষে ১টি কোর্সের তথ্য দিন।' });
+      return;
+    }
+    const settings = { ...DEFAULT_SITE_SETTINGS, ...readJsonStore(SETTINGS_FILE, getSeedSettings) };
+    const courses = readJsonStore(COURSES_FILE, getSeedCourses);
+    const created: CourseItem[] = [];
+    const updated: CourseItem[] = [];
+    const skipped: Array<{ row: number; reason: string }> = [];
+    const indexByPrefix = new Map<string, number>();
+    courses.forEach((c, i) => indexByPrefix.set(c.codePrefix.toUpperCase(), i));
+
+    const pickField = (raw: Record<string, unknown>, keys: string[]): unknown => {
+      for (const k of keys) {
+        if (raw[k] !== undefined && raw[k] !== null && raw[k] !== '') {
+          return raw[k];
+        }
+      }
+      return undefined;
+    };
+
+    rawItems.slice(0, 200).forEach((raw, idx) => {
+      const rowNum = idx + 1;
+      const titleBnRaw = pickField(raw, ['titleBn', 'title_bn', 'nameBn', 'name_bn', 'title', 'name']);
+      const titleBn = String(titleBnRaw || '').trim();
+      const prefixRaw = pickField(raw, ['codePrefix', 'code_prefix', 'code', 'prefix']);
+      const rawPrefix = String(prefixRaw || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+      if (!titleBn) {
+        skipped.push({ row: rowNum, reason: 'কোর্সের বাংলা নাম খালি।' });
+        return;
+      }
+      if (!rawPrefix) {
+        skipped.push({ row: rowNum, reason: `"${titleBn}": ইংরেজি কোড প্রিফিক্স (যেমন PLB) দিন।` });
+        return;
+      }
+
+      const existingIdx = indexByPrefix.get(rawPrefix);
+      if (existingIdx !== undefined && duplicateMode === 'skip') {
+        skipped.push({ row: rowNum, reason: `"${titleBn}": কোড প্রিফিক্স "${rawPrefix}" আগে থেকেই আছে।` });
+        return;
+      }
+
+      const rawShiftsVal = raw.shifts;
+      const rawShifts = Array.isArray(rawShiftsVal)
+        ? rawShiftsVal
+        : typeof rawShiftsVal === 'string' && rawShiftsVal.trim()
+          ? rawShiftsVal.split(/[|;,]/g)
+          : [];
+      const normalizedShifts = normalizeShiftsListServer(rawShifts);
+      const rawFeeVal = pickField(raw, ['admissionFee', 'admission_fee', 'fee', 'applicationFee']);
+      const parsedAdmissionFee = rawFeeVal !== undefined ? parseOptionalBatchFee(rawFeeVal) : undefined;
+      const hasExplicitZeroFee =
+        raw.admissionFee === 0 ||
+        raw.admissionFee === '0' ||
+        raw.fee === 0 ||
+        raw.fee === '0' ||
+        raw.admission_fee === 0 ||
+        raw.admission_fee === '0';
+      const activeVal = raw.active;
+      const activeRaw = activeVal !== undefined ? String(activeVal).trim().toLowerCase() : undefined;
+      const isActive =
+        activeRaw === undefined
+          ? undefined
+          : !['false', '0', 'no', 'না', 'বন্ধ'].includes(activeRaw);
+      const titleEnRaw = pickField(raw, ['titleEn', 'title_en', 'nameEn', 'name_en']);
+      const sessionRaw = pickField(raw, ['session', 'sessionLabel']);
+      const durationRaw = pickField(raw, ['duration']);
+      const seatsRaw = pickField(raw, ['seats', 'seatCount']);
+      const minAgeRaw = pickField(raw, ['minAge', 'min_age']);
+      const maxAgeRaw = pickField(raw, ['maxAge', 'max_age']);
+      const imageUrlRaw = pickField(raw, ['imageUrl', 'image_url']);
+      const descriptionRaw = pickField(raw, ['description', 'desc']);
+      const examDateRaw = pickField(raw, ['examDate', 'exam_date']);
+      const examVenueRaw = pickField(raw, ['examVenue', 'exam_venue']);
+      const categoryRaw = pickField(raw, ['category']);
+      const eligibilityRaw = pickField(raw, ['eligibility']);
+      const syllabusRaw = pickField(raw, ['syllabus']);
+      const scheduleRaw = pickField(raw, ['schedule']);
+
+      if (existingIdx !== undefined && duplicateMode === 'update') {
+        const existing = courses[existingIdx];
+        const nextCourse: CourseItem = {
+          ...existing,
+          titleBn,
+          titleEn: titleEnRaw !== undefined ? String(titleEnRaw).trim() : existing.titleEn,
+          session: sessionRaw !== undefined ? String(sessionRaw).trim() : existing.session,
+          duration: durationRaw !== undefined ? String(durationRaw).trim() : existing.duration,
+          seats: seatsRaw !== undefined ? parseOptionalSeats(seatsRaw) ?? existing.seats : existing.seats,
+          minAge: minAgeRaw !== undefined ? Number(normalizeServerDigits(minAgeRaw)) || existing.minAge : existing.minAge,
+          maxAge: maxAgeRaw !== undefined ? Number(normalizeServerDigits(maxAgeRaw)) || existing.maxAge : existing.maxAge,
+          shifts: normalizedShifts.length > 0 ? normalizedShifts : existing.shifts,
+          active: isActive !== undefined ? isActive : existing.active,
+          imageUrl: imageUrlRaw !== undefined ? String(imageUrlRaw).trim() || undefined : existing.imageUrl,
+          description: descriptionRaw !== undefined ? String(descriptionRaw).trim() : existing.description,
+          examDate: examDateRaw !== undefined ? String(examDateRaw).trim() : existing.examDate,
+          examVenue: examVenueRaw !== undefined ? String(examVenueRaw).trim() : existing.examVenue,
+          admissionFee: hasExplicitZeroFee
+            ? 0
+            : parsedAdmissionFee !== undefined
+              ? parsedAdmissionFee
+              : existing.admissionFee,
+          category: categoryRaw !== undefined ? String(categoryRaw).trim() || undefined : existing.category,
+          eligibility: eligibilityRaw !== undefined ? String(eligibilityRaw).trim() || undefined : existing.eligibility,
+          syllabus: syllabusRaw !== undefined ? String(syllabusRaw).trim() || undefined : existing.syllabus,
+          schedule: scheduleRaw !== undefined ? String(scheduleRaw).trim() || undefined : existing.schedule,
+        };
+        courses[existingIdx] = nextCourse;
+        updated.push(nextCourse);
+        return;
+      }
+
+      const item: CourseItem = {
+        id: `course-${Date.now()}-${idx}`,
+        codePrefix: rawPrefix,
+        titleBn,
+        titleEn: String(titleEnRaw || titleBn).trim(),
+        session: String(sessionRaw || settings.sessionLabel || 'জানুয়ারি–মার্চ ২০২৭').trim(),
+        duration: String(durationRaw || '৩ মাস').trim(),
+        seats: parseOptionalSeats(seatsRaw) ?? 30,
+        minAge: Number(normalizeServerDigits(minAgeRaw)) || 18,
+        maxAge: Number(normalizeServerDigits(maxAgeRaw)) || 45,
+        shifts:
+          normalizedShifts.length > 0
+            ? normalizedShifts
+            : ['সকাল শিফট (৯টা থেকে ১টা)', 'বিকাল শিফট (২টা থেকে ৬টা)'],
+        active: isActive !== undefined ? isActive : true,
+        imageUrl: imageUrlRaw !== undefined ? String(imageUrlRaw).trim() || undefined : undefined,
+        description: String(descriptionRaw || '').trim(),
+        examDate: String(examDateRaw || 'To Be Announced').trim(),
+        examVenue: String(examVenueRaw || 'Academic Building, Fenchuganj TTC.').trim(),
+        admissionFee: hasExplicitZeroFee ? 0 : parsedAdmissionFee ?? 0,
+        category: categoryRaw !== undefined ? String(categoryRaw).trim() || undefined : undefined,
+        eligibility: eligibilityRaw !== undefined ? String(eligibilityRaw).trim() || undefined : undefined,
+        syllabus: syllabusRaw !== undefined ? String(syllabusRaw).trim() || undefined : undefined,
+        schedule: scheduleRaw !== undefined ? String(scheduleRaw).trim() || undefined : undefined,
+      };
+      indexByPrefix.set(rawPrefix, courses.length);
+      courses.push(item);
+      created.push(item);
+    });
+
+    if (created.length === 0 && updated.length === 0) {
+      res.status(400).json({
+        status: 'error',
+        message: skipped[0]?.reason || 'কোনো বৈধ কোর্স পাওয়া যায়নি।',
+        skipped,
+      });
+      return;
+    }
+
+    writeJsonStore(COURSES_FILE, courses);
+    appendActivityLog(
+      'কোর্স / ট্রেড',
+      'বাল্ক কোর্স ইম্পোর্ট সম্পন্ন',
+      `নতুন ${created.length}টি, আপডেট ${updated.length}টি, বাদ ${skipped.length}টি`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+    res.json({
+      status: 'success',
+      createdCount: created.length,
+      updatedCount: updated.length,
+      created,
+      updated,
+      skipped,
+    });
   });
 
   app.patch('/api/admin/courses/:id', requireAdminAuth, (req, res) => {
@@ -9718,6 +10035,10 @@ ${noticesSummary}
       return;
     }
     const body = req.body as Partial<CourseItem>;
+    const parsedAdmissionFee = parseOptionalBatchFee(body.admissionFee);
+    const parsedCourseSeats = parseOptionalSeats(body.seats);
+    const hasShiftsUpdate = Array.isArray(body.shifts);
+    const normalizedShifts = hasShiftsUpdate ? normalizeShiftsListServer(body.shifts) : undefined;
     courses[idx] = {
       ...courses[idx],
       codePrefix:
@@ -9728,9 +10049,9 @@ ${noticesSummary}
       titleBn: body.titleBn !== undefined ? String(body.titleBn).trim() : courses[idx].titleBn,
       titleEn: body.titleEn !== undefined ? String(body.titleEn).trim() : courses[idx].titleEn,
       duration: body.duration !== undefined ? String(body.duration).trim() : courses[idx].duration,
-      seats: body.seats !== undefined ? Number(body.seats) : courses[idx].seats,
-      minAge: body.minAge !== undefined ? Number(body.minAge) : courses[idx].minAge,
-      maxAge: body.maxAge !== undefined ? Number(body.maxAge) : courses[idx].maxAge,
+      seats: parsedCourseSeats !== undefined ? parsedCourseSeats : courses[idx].seats,
+      minAge: body.minAge !== undefined ? Number(normalizeServerDigits(body.minAge)) || courses[idx].minAge : courses[idx].minAge,
+      maxAge: body.maxAge !== undefined ? Number(normalizeServerDigits(body.maxAge)) || courses[idx].maxAge : courses[idx].maxAge,
       session: body.session !== undefined ? String(body.session).trim() : courses[idx].session,
       description:
         body.description !== undefined ? String(body.description).trim() : courses[idx].description,
@@ -9739,11 +10060,9 @@ ${noticesSummary}
       examVenue:
         body.examVenue !== undefined ? String(body.examVenue).trim() : courses[idx].examVenue,
       admissionFee:
-        body.admissionFee !== undefined
-          ? Math.max(0, Number(body.admissionFee) || 0)
-          : courses[idx].admissionFee,
+        parsedAdmissionFee !== undefined ? parsedAdmissionFee : courses[idx].admissionFee,
       shifts:
-        Array.isArray(body.shifts) && body.shifts.length > 0 ? body.shifts : courses[idx].shifts,
+        normalizedShifts && normalizedShifts.length > 0 ? normalizedShifts : courses[idx].shifts,
       active: typeof body.active === 'boolean' ? body.active : courses[idx].active,
       category: body.category !== undefined ? String(body.category).trim() || undefined : courses[idx].category,
       eligibility: body.eligibility !== undefined ? String(body.eligibility).trim() || undefined : courses[idx].eligibility,
@@ -9801,6 +10120,62 @@ ${noticesSummary}
       req.adminSession?.role
     );
     res.json({ status: 'success', notice: item });
+  });
+
+  app.post('/api/admin/notices/bulk', requireAdminAuth, (req: AdminAuthRequest, res) => {
+    const rawItems = Array.isArray(req.body?.items) ? (req.body.items as Array<Record<string, unknown>>) : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ status: 'error', message: 'বাল্ক প্রকাশের জন্য কমপক্ষে ১টি নোটিশ দিন।' });
+      return;
+    }
+    const allowedTargets: NoticeTargetType[] = ['all', 'course', 'batch', 'student'];
+    const notices = readJsonStore(NOTICES_FILE, getSeedNotices);
+    const created: NoticeItem[] = [];
+    const skipped: Array<{ row: number; reason: string }> = [];
+
+    const toBool = (v: unknown) =>
+      v === true || ['true', '1', 'yes', 'হ্যাঁ', 'হ্যা'].includes(String(v ?? '').trim().toLowerCase());
+
+    rawItems.slice(0, 200).forEach((raw, idx) => {
+      const text = String(raw.text || '').trim();
+      if (!text) {
+        skipped.push({ row: idx + 1, reason: 'নোটিশের বিবরণ খালি।' });
+        return;
+      }
+      const targetRaw = String(raw.targetType || 'all').trim().toLowerCase() as NoticeTargetType;
+      const targetType: NoticeTargetType = allowedTargets.includes(targetRaw) ? targetRaw : 'all';
+      const emergency = toBool(raw.emergency);
+      const important = toBool(raw.important) || emergency;
+      created.push({
+        id: `n-${Date.now()}-${idx}`,
+        text,
+        createdAt: formatNow(),
+        important,
+        emergency,
+        targetType,
+        targetValue: targetType !== 'all' ? String(raw.targetValue || '').trim() || undefined : undefined,
+      });
+    });
+
+    if (created.length === 0) {
+      res.status(400).json({
+        status: 'error',
+        message: skipped[0]?.reason || 'কোনো বৈধ নোটিশ পাওয়া যায়নি।',
+        skipped,
+      });
+      return;
+    }
+
+    notices.unshift(...created.reverse());
+    writeJsonStore(NOTICES_FILE, notices);
+    appendActivityLog(
+      'নোটিশ',
+      'বাল্ক নোটিশ প্রকাশ সম্পন্ন',
+      `মোট ${created.length}টি নোটিশ প্রকাশ, ${skipped.length}টি বাদ`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+    res.json({ status: 'success', createdCount: created.length, created, skipped });
   });
 
   app.delete('/api/admin/notices/:id', requireAdminAuth, (req, res) => {
@@ -9938,7 +10313,7 @@ ${noticesSummary}
         body.issuingAuthority || 'গণপ্রজাতন্ত্রী বাংলাদেশ সরকার · জনশক্তি কর্মসংস্থান ও প্রশিক্ষণ ব্যুরো (BMET)'
       ).trim(),
       issuingOffice,
-      officeAddress: String(body.officeAddress || 'রামু, কক্সবাজার').trim(),
+      officeAddress: String(body.officeAddress || 'ফেঞ্চুগঞ্জ, সিলেট-৩১১৬').trim(),
       officePhone: body.officePhone ? String(body.officePhone).trim() : undefined,
       officeWebsite: body.officeWebsite ? String(body.officeWebsite).trim() : undefined,
       officeEmail: body.officeEmail ? String(body.officeEmail).trim() : undefined,
@@ -10350,6 +10725,79 @@ ${noticesSummary}
     res.json({ status: 'success', member: item });
   });
 
+  app.post('/api/admin/faculty/bulk', requireAdminAuth, (req: AdminAuthRequest, res) => {
+    const rawItems = Array.isArray(req.body?.items) ? (req.body.items as Array<Record<string, unknown>>) : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ status: 'error', message: 'বাল্ক যোগ করার জন্য কমপক্ষে ১ জনের তথ্য দিন।' });
+      return;
+    }
+    const courses = readJsonStore(COURSES_FILE, getSeedCourses);
+    const faculty = readJsonStore(FACULTY_FILE, getSeedFaculty);
+    const created: FacultyMember[] = [];
+    const skipped: Array<{ row: number; reason: string }> = [];
+    const allowedStatuses: FacultyStatus[] = ['কর্মরত', 'ছুটিতে', 'অবসরপ্রাপ্ত'];
+
+    rawItems.slice(0, 200).forEach((raw, idx) => {
+      const nameBn = String(raw.nameBn || '').trim();
+      const designation = String(raw.designation || '').trim();
+      const department = String(raw.department || '').trim();
+      if (!nameBn || !designation || !department) {
+        skipped.push({
+          row: idx + 1,
+          reason: `${nameBn || `সারি ${idx + 1}`}: নাম, পদবি ও বিভাগ/ট্রেড আবশ্যক।`,
+        });
+        return;
+      }
+      const matchedCourse = raw.courseId
+        ? courses.find(
+            (c) =>
+              c.id === String(raw.courseId).trim() ||
+              c.codePrefix.toLowerCase() === String(raw.courseId).trim().toLowerCase() ||
+              c.titleBn.toLowerCase() === String(raw.courseId).trim().toLowerCase()
+          )
+        : undefined;
+      const statusRaw = String(raw.status || 'কর্মরত').trim();
+      const statusCandidate = (statusRaw === 'বদলি/অবসর' ? 'অবসরপ্রাপ্ত' : statusRaw) as FacultyStatus;
+      const safeStatus = allowedStatuses.includes(statusCandidate) ? statusCandidate : 'কর্মরত';
+      created.push({
+        id: `fac-${Date.now()}-${idx}`,
+        nameBn,
+        nameEn: String(raw.nameEn || nameBn).trim(),
+        designation,
+        department,
+        courseId: matchedCourse?.id || (raw.courseId ? String(raw.courseId).trim() : undefined),
+        qualification: String(raw.qualification || '').trim(),
+        phone: normalizePhone(raw.phone ? String(raw.phone) : undefined),
+        email: String(raw.email || '').trim(),
+        joiningDate: String(raw.joiningDate || '').trim(),
+        status: safeStatus,
+        bio: String(raw.bio || '').trim(),
+        showOnPublic: true,
+        createdAt: formatNow(),
+      });
+    });
+
+    if (created.length === 0) {
+      res.status(400).json({
+        status: 'error',
+        message: skipped[0]?.reason || 'কোনো বৈধ প্রশিক্ষক/স্টাফ তথ্য পাওয়া যায়নি।',
+        skipped,
+      });
+      return;
+    }
+
+    faculty.push(...created);
+    writeJsonStore(FACULTY_FILE, faculty);
+    appendActivityLog(
+      'প্রশিক্ষক ও স্টাফ',
+      'বাল্ক প্রশিক্ষক এন্ট্রি সম্পন্ন',
+      `মোট ${created.length} জন যুক্ত, ${skipped.length} বাদ`,
+      req.adminSession?.displayName || 'Admin',
+      req.adminSession?.role || 'super_admin'
+    );
+    res.json({ status: 'success', createdCount: created.length, created, skipped });
+  });
+
   app.patch('/api/admin/faculty/:id', requireAdminAuth, (req, res) => {
     const id = String(req.params.id || '');
     const faculty = readJsonStore(FACULTY_FILE, getSeedFaculty);
@@ -10578,6 +11026,123 @@ ${noticesSummary}
     const id = String(req.params.id || '');
     const tickets = readJsonStore(TICKETS_FILE, getSeedTickets);
     writeJsonStore(TICKETS_FILE, tickets.filter((t) => t.id !== id));
+    res.json({ status: 'success' });
+  });
+
+  // ---------------- ADMIN PRESET Q&A (SUPPORT DESK) ----------------
+  app.get('/api/admin/support-presets', requireAdminAuth, (_req, res) => {
+    const items = readJsonStore(SUPPORT_PRESET_QA_FILE, getSeedSupportPresetQa)
+      .slice()
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+    res.json({ status: 'success', items });
+  });
+
+  app.post('/api/admin/support-presets', requireAdminAuth, (req, res) => {
+    const body = req.body as Partial<SupportPresetQa>;
+    const question = typeof body.question === 'string' ? body.question.trim() : '';
+    const answer = typeof body.answer === 'string' ? body.answer.trim() : '';
+    if (!question || !answer) {
+      res.status(400).json({ status: 'error', message: 'প্রশ্ন এবং উত্তর উভয়ই লিখুন।' });
+      return;
+    }
+    const items = readJsonStore(SUPPORT_PRESET_QA_FILE, getSeedSupportPresetQa);
+    const maxOrder = items.reduce((max, item) => Math.max(max, Number(item.order) || 0), 0);
+    const now = formatNow();
+    const safeLinkPath = sanitizePresetLinkPath(body.linkPath);
+    const linkLabel =
+      safeLinkPath && typeof body.linkLabel === 'string' && body.linkLabel.trim()
+        ? body.linkLabel.trim().slice(0, 60)
+        : undefined;
+    const newItem: SupportPresetQa = {
+      id: `pqa-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      question: question.slice(0, 260),
+      answer: answer.slice(0, 3000),
+      category: typeof body.category === 'string' && body.category.trim() ? body.category.trim().slice(0, 60) : 'সাধারণ',
+      linkLabel,
+      linkPath: safeLinkPath,
+      order: typeof body.order === 'number' && Number.isFinite(body.order) ? body.order : maxOrder + 1,
+      active: body.active !== undefined ? Boolean(body.active) : true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    items.push(newItem);
+    writeJsonStore(SUPPORT_PRESET_QA_FILE, items);
+    res.json({ status: 'success', item: newItem });
+  });
+
+  app.post('/api/admin/support-presets/reorder', requireAdminAuth, (req, res) => {
+    const body = req.body as { orderedIds?: unknown };
+    if (!Array.isArray(body?.orderedIds)) {
+      res.status(400).json({ status: 'error', message: 'সঠিক ক্রম তালিকা পাওয়া যায়নি।' });
+      return;
+    }
+    const orderedIds = body.orderedIds.map((id) => String(id));
+    const orderMap = new Map<string, number>();
+    orderedIds.forEach((id, idx) => orderMap.set(id, idx + 1));
+    const items = readJsonStore(SUPPORT_PRESET_QA_FILE, getSeedSupportPresetQa);
+    const updated = items
+      .map((item) => ({
+        ...item,
+        order: orderMap.has(item.id) ? orderMap.get(item.id)! : item.order + orderedIds.length,
+        updatedAt: formatNow(),
+      }))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+    writeJsonStore(SUPPORT_PRESET_QA_FILE, updated);
+    res.json({ status: 'success', items: updated });
+  });
+
+  app.patch('/api/admin/support-presets/:id', requireAdminAuth, (req, res) => {
+    const id = String(req.params.id || '');
+    const items = readJsonStore(SUPPORT_PRESET_QA_FILE, getSeedSupportPresetQa);
+    const idx = items.findIndex((item) => item.id === id);
+    if (idx === -1) {
+      res.status(404).json({ status: 'error', message: 'প্রশ্নোত্তরটি পাওয়া যায়নি।' });
+      return;
+    }
+    const body = req.body as Partial<SupportPresetQa>;
+    const nextQuestion =
+      body.question !== undefined ? String(body.question).trim().slice(0, 260) : items[idx].question;
+    const nextAnswer =
+      body.answer !== undefined ? String(body.answer).trim().slice(0, 3000) : items[idx].answer;
+    if (!nextQuestion || !nextAnswer) {
+      res.status(400).json({ status: 'error', message: 'প্রশ্ন এবং উত্তর খালি রাখা যাবে না।' });
+      return;
+    }
+    const nextLinkPath =
+      body.linkPath !== undefined ? sanitizePresetLinkPath(body.linkPath) : items[idx].linkPath;
+    const nextLinkLabel =
+      body.linkLabel !== undefined
+        ? nextLinkPath && String(body.linkLabel).trim()
+          ? String(body.linkLabel).trim().slice(0, 60)
+          : undefined
+        : nextLinkPath
+          ? items[idx].linkLabel
+          : undefined;
+    items[idx] = {
+      ...items[idx],
+      question: nextQuestion,
+      answer: nextAnswer,
+      category:
+        body.category !== undefined
+          ? String(body.category).trim().slice(0, 60) || 'সাধারণ'
+          : items[idx].category,
+      linkPath: nextLinkPath,
+      linkLabel: nextLinkLabel,
+      order:
+        body.order !== undefined && typeof body.order === 'number' && Number.isFinite(body.order)
+          ? body.order
+          : items[idx].order,
+      active: body.active !== undefined ? Boolean(body.active) : items[idx].active,
+      updatedAt: formatNow(),
+    };
+    writeJsonStore(SUPPORT_PRESET_QA_FILE, items);
+    res.json({ status: 'success', item: items[idx] });
+  });
+
+  app.delete('/api/admin/support-presets/:id', requireAdminAuth, (req, res) => {
+    const id = String(req.params.id || '');
+    const items = readJsonStore(SUPPORT_PRESET_QA_FILE, getSeedSupportPresetQa);
+    writeJsonStore(SUPPORT_PRESET_QA_FILE, items.filter((item) => item.id !== id));
     res.json({ status: 'success' });
   });
 
@@ -11588,7 +12153,7 @@ ${noticesSummary}
       const msg = renderSmsTemplate(templateMsg, {
         name: body.customName || 'আবেদনকারী',
         ref: 'TTC-INFO',
-        course: 'টিটিসি রামু',
+        course: 'ফেঞ্চুগঞ্জ টিটিসি',
         batch: '',
       });
       const rec = dispatchSimulatedSms({
@@ -11836,12 +12401,100 @@ ${noticesSummary}
       subject: String(b.subject).slice(0, 160),
       room: String(b.room || '').slice(0, 60),
       instructorName: String(b.instructorName || '').slice(0, 100),
+      notes: b.notes ? String(b.notes).trim().slice(0, 400) : undefined,
       createdAt: new Date().toISOString(),
     };
     const next = [item, ...list];
     writeJsonStore(ROUTINES_FILE, next);
     appendActivityLog('রুটিন', 'নতুন ক্লাস রুটিন যুক্ত', `${item.dayOfWeek} - ${item.subject}`);
-    res.json({ status: 'success', routines: next });
+    res.json({ status: 'success', routine: item, routines: next });
+  });
+
+  app.post('/api/admin/routines/bulk', requireAdminAuth, (req, res) => {
+    const body = (req.body || {}) as { items?: Array<Partial<ClassRoutineItem>> };
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    if (rawItems.length === 0) {
+      res.status(400).json({ status: 'error', message: 'অন্তত একটি রুটিন তথ্য প্রদান করুন।' });
+      return;
+    }
+    const courses = readJsonStore(COURSES_FILE, getSeedCourses);
+    const list = readJsonStore(ROUTINES_FILE, getSeedRoutines);
+    const now = new Date().toISOString();
+    const created: ClassRoutineItem[] = [];
+    for (let i = 0; i < rawItems.length; i++) {
+      const b = rawItems[i];
+      if (!b || !b.courseId || !b.dayOfWeek || !b.startTime || !b.subject) continue;
+      const courseName =
+        b.courseName || courses.find((c) => c.id === b.courseId)?.titleBn || String(b.courseId);
+      created.push({
+        id: `rt-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+        courseId: String(b.courseId),
+        courseName: String(courseName).slice(0, 140),
+        batchId: b.batchId ? String(b.batchId) : undefined,
+        batchTitle: String(b.batchTitle || 'সকল ব্যাচ').slice(0, 120),
+        shift: String(b.shift || 'সকাল').slice(0, 40),
+        dayOfWeek: String(b.dayOfWeek).slice(0, 40),
+        startTime: String(b.startTime).slice(0, 20),
+        endTime: String(b.endTime || '').slice(0, 20),
+        subject: String(b.subject).slice(0, 160),
+        room: String(b.room || '').slice(0, 60),
+        instructorName: String(b.instructorName || '').slice(0, 100),
+        notes: b.notes ? String(b.notes).trim().slice(0, 400) : undefined,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    if (created.length === 0) {
+      res.status(400).json({ status: 'error', message: 'বৈধ কোনো রুটিন তথ্য পাওয়া যায়নি।' });
+      return;
+    }
+    const next = [...created, ...list];
+    writeJsonStore(ROUTINES_FILE, next);
+    appendActivityLog('রুটিন', 'একাধিক ক্লাস রুটিন যুক্ত', `${created.length}টি স্লট সংরক্ষিত হয়েছে`);
+    res.json({ status: 'success', createdCount: created.length, routines: next });
+  });
+
+  app.patch('/api/admin/routines/:id', requireAdminAuth, (req, res) => {
+    const id = String(req.params.id || '');
+    const list = readJsonStore(ROUTINES_FILE, getSeedRoutines);
+    const idx = list.findIndex((r) => r.id === id);
+    if (idx === -1) {
+      res.status(404).json({ status: 'error', message: 'ক্লাস রুটিনটি পাওয়া যায়নি।' });
+      return;
+    }
+    const b = (req.body || {}) as Partial<ClassRoutineItem>;
+    const courses = readJsonStore(COURSES_FILE, getSeedCourses);
+    const nextCourseId = b.courseId !== undefined ? String(b.courseId).trim() || list[idx].courseId : list[idx].courseId;
+    const matchedCourse = courses.find((c) => c.id === nextCourseId);
+    const updated: ClassRoutineItem = {
+      ...list[idx],
+      courseId: nextCourseId,
+      courseName:
+        b.courseName !== undefined
+          ? String(b.courseName).trim().slice(0, 140) || (matchedCourse?.titleBn ?? list[idx].courseName)
+          : matchedCourse?.titleBn ?? list[idx].courseName,
+      batchId: b.batchId !== undefined ? (String(b.batchId).trim() || undefined) : list[idx].batchId,
+      batchTitle:
+        b.batchTitle !== undefined ? String(b.batchTitle).trim().slice(0, 120) || 'সকল ব্যাচ' : list[idx].batchTitle,
+      shift: b.shift !== undefined ? String(b.shift).trim().slice(0, 40) || 'সকাল' : list[idx].shift,
+      dayOfWeek: b.dayOfWeek !== undefined ? String(b.dayOfWeek).trim().slice(0, 40) || list[idx].dayOfWeek : list[idx].dayOfWeek,
+      startTime: b.startTime !== undefined ? String(b.startTime).trim().slice(0, 20) || list[idx].startTime : list[idx].startTime,
+      endTime: b.endTime !== undefined ? String(b.endTime).trim().slice(0, 20) : list[idx].endTime,
+      subject: b.subject !== undefined ? String(b.subject).trim().slice(0, 160) || list[idx].subject : list[idx].subject,
+      room: b.room !== undefined ? String(b.room).trim().slice(0, 60) : list[idx].room,
+      instructorName:
+        b.instructorName !== undefined ? String(b.instructorName).trim().slice(0, 100) : list[idx].instructorName,
+      notes:
+        b.notes !== undefined
+          ? String(b.notes).trim().slice(0, 400) || undefined
+          : list[idx].notes,
+      updatedAt: new Date().toISOString(),
+    };
+    const next = list.slice();
+    next[idx] = updated;
+    writeJsonStore(ROUTINES_FILE, next);
+    appendActivityLog('রুটিন', 'ক্লাস রুটিন হালনাগাদ', `${updated.dayOfWeek} (${updated.startTime}) - ${updated.subject}`);
+    res.json({ status: 'success', routine: updated, routines: next });
   });
 
   app.delete('/api/admin/routines/:id', requireAdminAuth, (req, res) => {
@@ -12760,9 +13413,9 @@ ${noticesSummary}
         fProf: '',
         mnameBn: '',
         mnameEn: '',
-        district: String(row.district || 'কক্সবাজার').trim(),
-        upazila: 'রামু',
-        postOffice: 'রামু',
+        district: String(row.district || 'সিলেট').trim(),
+        upazila: 'ফেঞ্চুগঞ্জ',
+        postOffice: 'ফেঞ্চুগঞ্জ',
         area: '',
         sameAsPresent: true,
         edu: String(row.education || 'এসএসসি').trim(),
@@ -13207,7 +13860,7 @@ ${noticesSummary}
       {
         id: 'mail-seed-welcome-1',
         threadId: 'thread-seed-welcome-1',
-        subject: 'টিটিসি রামু অভ্যন্তরীণ মেইল সিস্টেমে স্বাগতম',
+        subject: 'ফেঞ্চুগঞ্জ টিটিসি অভ্যন্তরীণ মেইল সিস্টেমে স্বাগতম',
         body: [
           'আসসালামু আলাইকুম,',
           '',
@@ -13218,7 +13871,7 @@ ${noticesSummary}
           '• প্রতিটি বার্তার পঠন/মুছে ফেলার অবস্থা ব্যবহারকারীভেদে সম্পূর্ণ আলাদাভাবে সংরক্ষিত থাকে।',
           '',
           'শুভেচ্ছান্তে,',
-          'প্রশাসন বিভাগ, কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু।',
+          'প্রশাসন বিভাগ, ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র।',
         ].join('\n'),
         label: 'অফিশিয়াল নোটিশ',
         sender: adminSender,
@@ -13467,7 +14120,7 @@ ${noticesSummary}
       id: 'broadcast:all_trainers',
       kind: 'broadcast',
       displayName: 'সকল সক্রিয় প্রশিক্ষক',
-      internalAddress: 'all-trainers@ramuttc.internal',
+      internalAddress: 'all-trainers@fenchuganjttc.internal',
       roleLabelBn: 'গ্রুপ বার্তা',
       broadcastType: 'all_trainers',
     });
@@ -13477,7 +14130,7 @@ ${noticesSummary}
         id: 'broadcast:all_staff',
         kind: 'broadcast',
         displayName: 'সকল স্টাফ, অপারেটর ও প্রশিক্ষক',
-        internalAddress: 'all-staff@ramuttc.internal',
+        internalAddress: 'all-staff@fenchuganjttc.internal',
         roleLabelBn: 'গ্রুপ বার্তা',
         broadcastType: 'all_staff',
       });
@@ -13485,7 +14138,7 @@ ${noticesSummary}
         id: 'broadcast:all_students',
         kind: 'broadcast',
         displayName: 'সকল শিক্ষার্থী ও আবেদনকারী',
-        internalAddress: 'all-students@ramuttc.internal',
+        internalAddress: 'all-students@fenchuganjttc.internal',
         roleLabelBn: 'গ্রুপ বার্তা',
         broadcastType: 'all_students',
       });
@@ -13500,7 +14153,7 @@ ${noticesSummary}
         id: `broadcast:course:${c.id}`,
         kind: 'broadcast',
         displayName: `কোর্স: ${c.titleBn}`,
-        internalAddress: `${c.codePrefix.toLowerCase()}@course.ramuttc.internal`,
+        internalAddress: `${c.codePrefix.toLowerCase()}@course.fenchuganjttc.internal`,
         roleLabelBn: 'কোর্সভিত্তিক গ্রুপ',
         subtitle: `এই কোর্সের সকল শিক্ষার্থী`,
         broadcastType: 'course_students',
@@ -13517,7 +14170,7 @@ ${noticesSummary}
         id: `broadcast:batch:${b.id}`,
         kind: 'broadcast',
         displayName: `ব্যাচ: ${b.title} (${b.courseName})`,
-        internalAddress: `${(b.batchCode || b.id).toLowerCase()}@batch.ramuttc.internal`,
+        internalAddress: `${(b.batchCode || b.id).toLowerCase()}@batch.fenchuganjttc.internal`,
         roleLabelBn: 'ব্যাচভিত্তিক গ্রুপ',
         broadcastType: 'batch_students',
         targetId: b.id,
@@ -14152,7 +14805,7 @@ ${noticesSummary}
     const me = req.mailUser!;
     const destKind = me.kind === 'staff' ? 'admin' : me.kind;
     const result = await dispatchPushToUserIds([me.id], 'test', {
-      title: 'টিটিসি রামু — টেস্ট নোটিফিকেশন',
+      title: 'ফেঞ্চুগঞ্জ টিটিসি — টেস্ট নোটিফিকেশন',
       body: 'আপনার রিয়েল-টাইম ব্রাউজার পুশ অ্যালার্ট সঠিকভাবে কাজ করছে।',
       url: getMailDestinationUrlForUserKind(destKind),
       tag: `ttc-test-${Date.now()}`,

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatFirestoreErrorMessage } from '../lib/firebase';
 import {
   applyCloudDiffBatch,
   buildAdminAutoSyncCollections,
@@ -50,8 +51,8 @@ export type AutoSyncStatus =
   | 'synced'
   | 'error';
 
-const AUTO_SYNC_PREF_KEY = 'ramuttc:auto-cloud-sync-enabled';
-export const AUTO_SYNC_PREF_EVENT = 'ramuttc:auto-cloud-sync-pref';
+const AUTO_SYNC_PREF_KEY = 'fenchuganjttc:auto-cloud-sync-enabled';
+export const AUTO_SYNC_PREF_EVENT = 'fenchuganjttc:auto-cloud-sync-pref';
 
 export function getAutoSyncEnabled(): boolean {
   try {
@@ -324,7 +325,7 @@ export function useAdminAutoCloudSync({
       );
       setStatus('synced');
     } catch (error) {
-      const msg = error instanceof Error ? error.message.slice(0, 180) : 'অটো-সিঙ্ক ব্যর্থ হয়েছে';
+      const msg = formatFirestoreErrorMessage(error, 'অটো-সিঙ্ক ব্যর্থ হয়েছে');
       setLastError(msg);
       setStatus('error');
     } finally {

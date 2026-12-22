@@ -16,7 +16,7 @@ import { getStudentAuthToken } from '../hooks/useStudentSession';
 import { useSiteSettings } from '../hooks/useSiteSettings';
 import { auth } from '../lib/firebase';
 import { loadCloudPublicFaculty, saveCloudTicket } from '../services/firebaseBackend';
-import { getSafeInitials } from '../utils/bengaliText';
+import { getSafeInitials, sanitizePhoneInput } from '../utils/bengaliText';
 import { exportElementToA4Pdf } from '../utils/pdfExport';
 import type {
   AdmissionExamResultRecord,
@@ -381,7 +381,7 @@ export function SupportPage({
     try {
       await exportElementToA4Pdf({
         element: publicNoticeRef.current,
-        filename: `RamuTTC-Official-Admission-Result-${activePublicNotice.id}.pdf`,
+        filename: `FenchuganjTTC-Official-Admission-Result-${activePublicNotice.id}.pdf`,
         orientation: 'portrait',
         marginMm: 0,
         fitSinglePageIfClose: true,
@@ -706,11 +706,12 @@ export function SupportPage({
               />
               <input
                 type="tel"
-                maxLength={11}
+                inputMode="tel"
+                maxLength={16}
                 placeholder="নিবন্ধিত মোবাইল (01XXXXXXXXX)"
                 className="form-control min-w-0 tabular-nums"
                 value={resultMobile}
-                onChange={(e) => setResultMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                onChange={(e) => setResultMobile(sanitizePhoneInput(e.target.value))}
               />
               <button
                 type="submit"
@@ -841,11 +842,12 @@ export function SupportPage({
               />
               <input
                 type="tel"
-                maxLength={11}
+                inputMode="tel"
+                maxLength={16}
                 placeholder="নিবন্ধিত মোবাইল (01XXXXXXXXX)"
                 className="form-control min-w-0 tabular-nums"
                 value={admissionMobile}
-                onChange={(e) => setAdmissionMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                onChange={(e) => setAdmissionMobile(sanitizePhoneInput(e.target.value))}
               />
               <button
                 type="submit"
@@ -1178,12 +1180,13 @@ export function SupportPage({
                     <input
                       id="supMobile"
                       type="tel"
+                      inputMode="tel"
                       required
-                      maxLength={11}
+                      maxLength={16}
                       placeholder="01XXXXXXXXX"
                       className="form-control"
                       value={mobile}
-                      onChange={(e) => setMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setMobile(sanitizePhoneInput(e.target.value))}
                     />
                   </div>
                 </div>
@@ -1271,12 +1274,12 @@ export function SupportPage({
                 <input
                   type="tel"
                   required
-                  maxLength={11}
-                  inputMode="numeric"
+                  maxLength={16}
+                  inputMode="tel"
                   placeholder="01XXXXXXXXX"
                   className="form-control flex-1 min-w-0"
                   value={trackMobile}
-                  onChange={(e) => setTrackMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setTrackMobile(sanitizePhoneInput(e.target.value))}
                 />
                 <button
                   type="submit"

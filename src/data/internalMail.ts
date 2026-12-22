@@ -40,10 +40,10 @@ export function buildInternalAddress(kind: MailUserKind, identifier: string): st
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '') || 'user';
-  if (kind === 'admin') return `${clean}@ramuttc.internal`;
-  if (kind === 'trainer') return `${clean}@trainer.ramuttc.internal`;
-  if (kind === 'staff') return `${clean}@staff.ramuttc.internal`;
-  return `${clean}@student.ramuttc.internal`;
+  if (kind === 'admin') return `${clean}@fenchuganjttc.internal`;
+  if (kind === 'trainer') return `${clean}@trainer.fenchuganjttc.internal`;
+  if (kind === 'staff') return `${clean}@staff.fenchuganjttc.internal`;
+  return `${clean}@student.fenchuganjttc.internal`;
 }
 
 export function normalizeMailLabel(value: unknown): MailLabel {

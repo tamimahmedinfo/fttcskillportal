@@ -127,7 +127,7 @@ export function buildPushNotificationPayload(input: {
   timestamp?: number;
 }): PushPayloadData {
   return {
-    title: String(input.title || 'টিটিসি রামু পোর্টাল').trim().slice(0, 120),
+    title: String(input.title || 'ফেঞ্চুগঞ্জ টিটিসি পোর্টাল').trim().slice(0, 120),
     body: String(input.body || '').trim().slice(0, 280),
     url: sanitizeRelativeAppUrl(input.url),
     tag: String(input.tag || input.category).trim().slice(0, 80),

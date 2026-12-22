@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { PageTransition, ScrollProgressBar } from './components/MotionPrimitives';
+import { PortalCommandPalette } from './components/PortalCommandPalette';
 import { PortalLoader } from './components/PortalLoader';
 import { SupportChatWidget } from './components/SupportChatWidget';
-import { useSiteSettings } from './hooks/useSiteSettings';
+import { useSiteSettingsState } from './hooks/useSiteSettings';
 import { AdminPage } from './pages/AdminPage';
 import { ApplyPage } from './pages/ApplyPage';
+import { DeveloperPage } from './pages/DeveloperPage';
 import { DownloadPage } from './pages/DownloadPage';
 import { HomePage } from './pages/HomePage';
 import { JobsPage } from './pages/JobsPage';
@@ -23,12 +25,13 @@ function getCurrentUrl(): string {
 
 export default function App() {
   const [locationUrl, setLocationUrl] = useState<string>(() => getCurrentUrl());
-  const siteSettings = useSiteSettings();
+  const { settings: siteSettings, ready: settingsReady } = useSiteSettingsState();
   const [showBootSplash, setShowBootSplash] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const p = window.location.pathname.toLowerCase();
     return p !== '/download' && p !== '/download.php';
   });
+  const [minSplashElapsed, setMinSplashElapsed] = useState<boolean>(false);
 
   useEffect(() => {
     applySiteThemeToDocument(siteSettings);
@@ -36,18 +39,19 @@ export default function App() {
 
   useEffect(() => {
     if (!showBootSplash) return;
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      setShowBootSplash(false);
-    };
-    const minTimer = window.setTimeout(finish, 720);
+    const minTimer = window.setTimeout(() => setMinSplashElapsed(true), 420);
+    const maxTimer = window.setTimeout(() => setShowBootSplash(false), 2400);
     return () => {
-      done = true;
       window.clearTimeout(minTimer);
+      window.clearTimeout(maxTimer);
     };
   }, [showBootSplash]);
+
+  useEffect(() => {
+    if (showBootSplash && minSplashElapsed && settingsReady) {
+      setShowBootSplash(false);
+    }
+  }, [showBootSplash, minSplashElapsed, settingsReady]);
 
   useEffect(() => {
     const handlePop = () => {
@@ -90,6 +94,7 @@ export default function App() {
   const isProfile = pathname === '/profile';
   const isSupport = pathname === '/support';
   const isTrainer = pathname === '/trainer';
+  const isDeveloper = pathname === '/developer' || pathname === '/about-developer';
   const isAdmin = pathname === '/admin';
 
   const refParam = parsed.searchParams.get('ref') || 'DBP-101';
@@ -127,29 +132,36 @@ export default function App() {
   useEffect(() => {
     document.body.classList.remove('download-body', 'admin-body');
 
+    const shortLabel = settingsReady
+      ? siteSettings.portalShortName || siteSettings.instituteNameBn || 'পোর্টাল'
+      : 'পোর্টাল';
+    const fullInstitute = settingsReady ? siteSettings.instituteNameBn || shortLabel : shortLabel;
+
     if (isDownload) {
       document.body.classList.add('download-body');
       document.title =
         docParam === 'admit' ? `${refParam}_AdmitCard` : `${refParam}_Application`;
     } else if (isAdmin) {
       document.body.classList.add('admin-body');
-      document.title = 'অ্যাডমিন প্যানেল | টিটিসি রামু পোর্টাল';
+      document.title = `অ্যাডমিন প্যানেল | ${shortLabel}`;
     } else if (isApply) {
-      document.title = 'অনলাইন আবেদন | টিটিসি রামু';
+      document.title = `অনলাইন আবেদন | ${shortLabel}`;
     } else if (isResults) {
-      document.title = 'প্রকাশিত ফলাফল ও মেধাতালিকা | টিটিসি রামু';
+      document.title = `প্রকাশিত ফলাফল ও মেধাতালিকা | ${shortLabel}`;
     } else if (isTrainees) {
-      document.title = 'প্রশিক্ষণার্থী তালিকা | টিটিসি রামু';
+      document.title = `প্রশিক্ষণার্থী তালিকা | ${shortLabel}`;
     } else if (isJobs) {
-      document.title = 'জব সেবা পোর্টাল | টিটিসি রামু';
+      document.title = `জব সেবা পোর্টাল | ${shortLabel}`;
     } else if (isProfile) {
-      document.title = 'স্টুডেন্ট প্রোফাইল ও সরাসরি আবেদন | টিটিসি রামু';
+      document.title = `স্টুডেন্ট প্রোফাইল ও সরাসরি আবেদন | ${shortLabel}`;
     } else if (isSupport) {
-      document.title = 'সনদ যাচাই ও হেল্পডেস্ক | টিটিসি রামু';
+      document.title = `সনদ যাচাই ও হেল্পডেস্ক | ${shortLabel}`;
     } else if (isTrainer) {
-      document.title = 'প্রশিক্ষক পোর্টাল | টিটিসি রামু';
+      document.title = `প্রশিক্ষক পোর্টাল | ${shortLabel}`;
+    } else if (isDeveloper) {
+      document.title = `ডেভেলপার সম্পর্কে — Tamim | ${shortLabel}`;
     } else {
-      document.title = 'ভর্তি, প্রশিক্ষণার্থী ও জব সেবা পোর্টাল | কারিগরি প্রশিক্ষণ কেন্দ্র, রামু';
+      document.title = `ভর্তি, প্রশিক্ষণার্থী ও জব সেবা পোর্টাল | ${fullInstitute}`;
     }
   }, [
     isApply,
@@ -160,9 +172,13 @@ export default function App() {
     isProfile,
     isSupport,
     isTrainer,
+    isDeveloper,
     isAdmin,
     refParam,
     docParam,
+    settingsReady,
+    siteSettings.portalShortName,
+    siteSettings.instituteNameBn,
   ]);
 
   if (isAdmin) {
@@ -174,9 +190,9 @@ export default function App() {
               key="boot-splash-admin"
               mode="fullscreen"
               label="অ্যাডমিন প্যানেল প্রস্তুত হচ্ছে..."
-              subtitle={siteSettings.portalShortName || 'টিটিসি রামু পোর্টাল'}
-              emblemUrl={siteSettings.faviconUrl || siteSettings.govtSealUrl}
-              instituteName={siteSettings.instituteNameBn}
+              subtitle={settingsReady ? siteSettings.portalShortName || '' : ''}
+              emblemUrl={settingsReady ? siteSettings.faviconUrl || siteSettings.govtSealUrl : ''}
+              instituteName={settingsReady ? siteSettings.instituteNameBn : ''}
             />
           )}
         </AnimatePresence>
@@ -211,7 +227,9 @@ export default function App() {
               ? 'support'
               : isTrainer
                 ? 'trainer'
-                : 'home';
+                : isDeveloper
+                  ? 'developer'
+                  : 'home';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -259,12 +277,15 @@ export default function App() {
             />
           ) : isTrainer ? (
             <TrainerPortalPage currentPath={pathname} onNavigate={navigate} />
+          ) : isDeveloper ? (
+            <DeveloperPage currentPath={pathname} onNavigate={navigate} />
           ) : (
             <HomePage currentPath={pathname} onNavigate={navigate} />
           )}
         </PageTransition>
       </AnimatePresence>
 
+      <PortalCommandPalette onNavigate={navigate} />
       <SupportChatWidget currentPath={pathname} onNavigate={navigate} />
       <MobileBottomNav currentPath={pathname} onNavigate={navigate} />
       <AnimatePresence>
@@ -273,9 +294,15 @@ export default function App() {
             key="boot-splash"
             mode="fullscreen"
             label="পোর্টাল লোড হচ্ছে..."
-            subtitle={siteSettings.sessionLabel ? `সেশন: ${siteSettings.sessionLabel}` : siteSettings.portalShortName}
-            emblemUrl={siteSettings.faviconUrl || siteSettings.govtSealUrl}
-            instituteName={siteSettings.instituteNameBn}
+            subtitle={
+              settingsReady
+                ? siteSettings.sessionLabel
+                  ? `সেশন: ${siteSettings.sessionLabel}`
+                  : siteSettings.portalShortName
+                : ''
+            }
+            emblemUrl={settingsReady ? siteSettings.faviconUrl || siteSettings.govtSealUrl : ''}
+            instituteName={settingsReady ? siteSettings.instituteNameBn : ''}
           />
         )}
       </AnimatePresence>

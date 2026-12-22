@@ -65,6 +65,31 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function formatFirestoreErrorMessage(
+  error: unknown,
+  fallback = 'Firestore অনুরোধ ব্যর্থ হয়েছে।'
+): string {
+  const raw = error instanceof Error ? error.message : String(error || '');
+  if (!raw) return fallback;
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
+      const base = parsed.error || fallback;
+      const op = parsed.operationType ? String(parsed.operationType) : '';
+      const path = parsed.path ? String(parsed.path) : '';
+      const email = parsed.authInfo?.email ? String(parsed.authInfo.email) : '';
+      const details = [
+        op && path ? `${op}: ${path}` : path || op,
+        email ? `account: ${email}` : '',
+      ].filter(Boolean);
+      return details.length > 0 ? `${base} (${details.join(' | ')})` : base;
+    } catch {
+      return raw.slice(0, 260);
+    }
+  }
+  return raw.slice(0, 260);
+}
+
 export type ConnectionCheckStatus = 'checking' | 'connected' | 'offline' | 'error';
 
 let connectionCheckPromise: Promise<ConnectionCheckStatus> | null = null;

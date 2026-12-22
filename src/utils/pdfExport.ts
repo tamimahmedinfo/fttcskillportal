@@ -854,7 +854,7 @@ function buildA4PageElements(
 
       const leftSpan = document.createElement('span');
       leftSpan.textContent =
-        continuationHeader || 'কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু — ধারাবাহিক তালিকা';
+        continuationHeader || 'ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র — ধারাবাহিক তালিকা';
       const rightSpan = document.createElement('span');
       rightSpan.textContent = `পৃষ্ঠা ${pages.length + 1}`;
       bar.appendChild(leftSpan);

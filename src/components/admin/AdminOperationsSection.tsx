@@ -5,10 +5,13 @@ import {
   confirmAndRunBulkDelete,
   useBulkSelection,
 } from './BulkSelectBar';
+import { AdminScheduleCalendarModule } from './AdminScheduleCalendarModule';
 import type {
+  AdmissionBatch,
   ClassRoutineItem,
   CourseItem,
   DuplicateCertRequest,
+  EventCalendarItem,
   ExamScheduleItem,
   FacultyMember,
   StudentFeedbackItem,
@@ -17,15 +20,24 @@ import type {
 interface AdminOperationsSectionProps {
   token: string;
   courses: CourseItem[];
+  batches?: AdmissionBatch[];
   faculty: FacultyMember[];
+  onRefreshBatches?: () => Promise<void>;
 }
 
 const DAYS = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার'];
 
-export function AdminOperationsSection({ token, courses, faculty }: AdminOperationsSectionProps) {
-  const [tab, setTab] = useState<'routines' | 'exams' | 'cert_requests' | 'feedback'>('routines');
+export function AdminOperationsSection({
+  token,
+  courses,
+  batches = [],
+  faculty,
+  onRefreshBatches,
+}: AdminOperationsSectionProps) {
+  const [tab, setTab] = useState<'calendar' | 'routines' | 'exams' | 'cert_requests' | 'feedback'>('calendar');
   const [routines, setRoutines] = useState<ClassRoutineItem[]>([]);
   const [exams, setExams] = useState<ExamScheduleItem[]>([]);
+  const [events, setEvents] = useState<EventCalendarItem[]>([]);
   const [certRequests, setCertRequests] = useState<DuplicateCertRequest[]>([]);
   const [feedback, setFeedback] = useState<StudentFeedbackItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -70,16 +82,22 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [r1, r2, r3, r4] = await Promise.all([
-        fetch('/api/admin/routines', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-        fetch('/api/admin/exams', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-        fetch('/api/admin/cert-requests', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
-        fetch('/api/admin/feedback', { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()),
+      const safeGet = (url: string, fallback: Record<string, unknown>) =>
+        fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+          .then((r) => (r.ok ? r.json() : fallback))
+          .catch(() => fallback);
+      const [r1, r2, r3, r4, r5] = await Promise.all([
+        safeGet('/api/admin/routines', { routines: [] }),
+        safeGet('/api/admin/exams', { exams: [] }),
+        safeGet('/api/admin/cert-requests', { requests: [] }),
+        safeGet('/api/admin/feedback', { feedback: [] }),
+        safeGet('/api/admin/events', { events: [] }),
       ]);
       setRoutines((r1 as { routines?: ClassRoutineItem[] }).routines || []);
       setExams((r2 as { exams?: ExamScheduleItem[] }).exams || []);
       setCertRequests((r3 as { requests?: DuplicateCertRequest[] }).requests || []);
       setFeedback((r4 as { feedback?: StudentFeedbackItem[] }).feedback || []);
+      setEvents((r5 as { events?: EventCalendarItem[] }).events || []);
     } finally {
       setLoading(false);
     }
@@ -88,6 +106,15 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (courses.length > 0 && !courses.some((c) => c.id === rtCourseId)) {
+      setRtCourseId(courses[0].id);
+    }
+    if (courses.length > 0 && !courses.some((c) => c.id === exCourseId)) {
+      setExCourseId(courses[0].id);
+    }
+  }, [courses, rtCourseId, exCourseId]);
 
   async function addRoutine(e: React.FormEvent) {
     e.preventDefault();
@@ -245,10 +272,11 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5 bg-[#eef1ec] p-1.5 rounded-xl w-fit">
+      <div className="flex flex-wrap gap-1.5 bg-[#eef1ec] p-1.5 rounded-xl w-fit no-print">
         {(
           [
-            { id: 'routines', label: `ক্লাস রুটিন (${routines.length})` },
+            { id: 'calendar', label: 'ক্যালেন্ডার ও শিডিউল (শিফট)' },
+            { id: 'routines', label: `রুটিন তালিকা (${routines.length})` },
             { id: 'exams', label: `পরীক্ষার সময়সূচি (${exams.length})` },
             { id: 'cert_requests', label: `ডুপ্লিকেট সনদ আবেদন (${certRequests.length})` },
             { id: 'feedback', label: `মতামত ও অভিযোগ (${feedback.length})` },
@@ -267,7 +295,21 @@ export function AdminOperationsSection({ token, courses, faculty }: AdminOperati
         ))}
       </div>
 
-      {loading && <p className="text-xs text-[var(--muted)]">তথ্য লোড হচ্ছে...</p>}
+      {loading && <p className="text-xs text-[var(--muted)] no-print">তথ্য লোড হচ্ছে...</p>}
+
+      {tab === 'calendar' && (
+        <AdminScheduleCalendarModule
+          token={token}
+          courses={courses}
+          batches={batches}
+          faculty={faculty}
+          routines={routines}
+          exams={exams}
+          events={events}
+          onRoutinesChange={setRoutines}
+          onRefreshBatches={onRefreshBatches}
+        />
+      )}
 
       {tab === 'routines' && (
         <div className="space-y-4">

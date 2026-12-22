@@ -308,7 +308,7 @@ export function CourseResultTranscriptModal({
 
             <div className="signature-block pt-4 flex items-end justify-between gap-4 text-xs text-[#4b584f]">
               <p className="max-w-xs text-[11px]">
-                এটি অনলাইন পোর্টাল থেকে তৈরি ডিজিটাল ফলাফল বিবরণী। QR কোড স্ক্যান করে অথবা {settings.websiteUrl || 'ttc.ramu.gov.bd'} পোর্টালে ফলাফল যাচাই করা যাবে।
+                এটি অনলাইন পোর্টাল থেকে তৈরি ডিজিটাল ফলাফল বিবরণী। QR কোড স্ক্যান করে অথবা {settings.websiteUrl || 'fenchuganjttc.gov.bd'} পোর্টালে ফলাফল যাচাই করা যাবে।
               </p>
               <div className="text-center min-w-[160px]">
                 {settings.principalSignatureUrl && (

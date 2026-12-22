@@ -56,7 +56,7 @@ test('toPublicFacultyMember hides private contact info unless showContactPublic 
     courseId: 'electrical-wiring',
     qualification: 'BSc',
     phone: '01811000103',
-    email: 'trainer@ramuttc.example.org',
+    email: 'trainer@fenchuganjttc.example.org',
     status: 'কর্মরত',
     showOnPublic: true,
     showContactPublic: false,
@@ -69,7 +69,7 @@ test('toPublicFacultyMember hides private contact info unless showContactPublic 
 
   const visible = toPublicFacultyMember({ ...base, showContactPublic: true });
   assert.equal(visible.publicPhone, '01811000103');
-  assert.equal(visible.publicEmail, 'trainer@ramuttc.example.org');
+  assert.equal(visible.publicEmail, 'trainer@fenchuganjttc.example.org');
 });
 
 test('sanitizeFacultyRichProfilePatch deduplicates skills and strips unsafe social links', () => {

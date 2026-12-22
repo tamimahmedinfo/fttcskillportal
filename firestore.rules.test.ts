@@ -1,5 +1,5 @@
 /**
- * Security Rules Verification Matrix for Ramu TTC Firebase Backend.
+ * Security Rules Verification Matrix for Fenchuganj TTC Firebase Backend.
  * Mirrors the 12 adversarial "Dirty Dozen" payloads from security_spec.md
  * against the Firestore security rules contract.
  *
@@ -37,7 +37,7 @@ test('dirty dozen static policy assertions pass', () => {
   const rules = fs.readFileSync(RULES_PATH, 'utf8');
   // 1. Email spoofing guarded by email_verified == true via isVerified()
   assert.match(rules, /function isVerified\(\)\s*\{\s*return isSignedIn\(\) && request\.auth\.token\.email_verified == true;\s*\}/);
-  assert.match(rules, /function isBootstrappedAdmin\(\)\s*\{\s*return isVerified\(\) && request\.auth\.token\.email == 'tamimahmed139mm@gmail\.com';\s*\}/);
+  assert.match(rules, /function isBootstrappedAdmin\(\)[\s\S]*?\.lower\(\)\s*==\s*'tamimahmed139mm@gmail\.com'/);
   // 2. Self-admin escalation blocked
   assert.match(rules, /match \/admins\/\{userId\}[\s\S]*?allow create: if isAdmin\(\)/);
   assert.match(rules, /match \/admins\/\{userId\}[\s\S]*?allow update: if isAdmin\(\)/);

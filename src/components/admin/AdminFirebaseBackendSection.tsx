@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 import { useFirebase } from '../../contexts/FirebaseContext';
+import { formatFirestoreErrorMessage } from '../../lib/firebase';
 import {
   ADMIN_MANAGED_COLLECTIONS,
   addCloudAdmin,
@@ -215,7 +216,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'ডেটা লোড করা যায়নি',
-        text: err instanceof Error ? err.message.slice(0, 220) : 'অনুমতি নেই বা সংযোগ সমস্যা।',
+        text: formatFirestoreErrorMessage(err, 'অনুমতি নেই বা সংযোগ সমস্যা।'),
         confirmButtonColor: '#0c3b2e',
       });
     } finally {
@@ -340,7 +341,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'সিঙ্ক ব্যর্থ হয়েছে',
-        text: error instanceof Error ? error.message.slice(0, 240) : 'Firestore সংযোগ বা অনুমতি পরীক্ষা করুন।',
+        text: formatFirestoreErrorMessage(error, 'Firestore সংযোগ বা অনুমতি পরীক্ষা করুন।'),
         confirmButtonColor: '#0c3b2e',
       });
     } finally {
@@ -361,7 +362,7 @@ export function AdminFirebaseBackendSection({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ramu-ttc-firestore-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `fenchuganj-ttc-firestore-backup-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -376,7 +377,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'ব্যাকআপ নেওয়া যায়নি',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'ত্রুটি হয়েছে।',
+        text: formatFirestoreErrorMessage(error, 'ত্রুটি হয়েছে।'),
       });
     }
   }
@@ -407,7 +408,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'সংরক্ষণ ব্যর্থ',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'ত্রুটি হয়েছে।',
+        text: formatFirestoreErrorMessage(error, 'ত্রুটি হয়েছে।'),
       });
     } finally {
       setSavingNotice(false);
@@ -434,7 +435,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'মুছে ফেলা যায়নি',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'ত্রুটি হয়েছে।',
+        text: formatFirestoreErrorMessage(error, 'ত্রুটি হয়েছে।'),
       });
     }
   }
@@ -466,7 +467,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'মুছে ফেলা যায়নি',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'ত্রুটি হয়েছে।',
+        text: formatFirestoreErrorMessage(error, 'ত্রুটি হয়েছে।'),
       });
     } finally {
       setClearingCloud(false);
@@ -504,7 +505,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'রিসেট ব্যর্থ',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'ত্রুটি হয়েছে।',
+        text: formatFirestoreErrorMessage(error, 'ত্রুটি হয়েছে।'),
       });
     } finally {
       setClearingCloud(false);
@@ -568,7 +569,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'রিস্টোর ব্যর্থ',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'অনুমতি বা সংযোগ পরীক্ষা করুন।',
+        text: formatFirestoreErrorMessage(error, 'অনুমতি বা সংযোগ পরীক্ষা করুন।'),
         confirmButtonColor: '#0c3b2e',
       });
     } finally {
@@ -603,7 +604,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'যুক্ত করা যায়নি',
-        text: error instanceof Error ? error.message.slice(0, 220) : 'UID ফরম্যাট পরীক্ষা করুন।',
+        text: formatFirestoreErrorMessage(error, 'UID ফরম্যাট পরীক্ষা করুন।'),
       });
     } finally {
       setSavingAdmin(false);
@@ -630,7 +631,7 @@ export function AdminFirebaseBackendSection({
       void Swal.fire({
         icon: 'error',
         title: 'অপসারণ ব্যর্থ',
-        text: error instanceof Error ? error.message.slice(0, 200) : 'ত্রুটি হয়েছে।',
+        text: formatFirestoreErrorMessage(error, 'ত্রুটি হয়েছে।'),
       });
     }
   }

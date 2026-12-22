@@ -11,6 +11,7 @@ import {
 import { PortalHeader } from '../components/PortalHeader';
 import { SupportFooter } from '../components/SupportFooter';
 import { useSiteSettings } from '../hooks/useSiteSettings';
+import { sanitizePhoneInput } from '../utils/bengaliText';
 
 interface TraineeStatsSummary {
   totalSelected: number;
@@ -337,12 +338,13 @@ export function TraineesPage({ currentPath, onNavigate }: TraineesPageProps) {
                   <input
                     id="cMobile"
                     type="tel"
+                    inputMode="tel"
                     required
-                    maxLength={11}
+                    maxLength={16}
                     placeholder="01XXXXXXXXX"
                     className="form-control"
                     value={careerMobile}
-                    onChange={(e) => setCareerMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                    onChange={(e) => setCareerMobile(sanitizePhoneInput(e.target.value))}
                   />
                 </div>
               </div>
@@ -354,7 +356,7 @@ export function TraineesPage({ currentPath, onNavigate }: TraineesPageProps) {
                 <input
                   id="cArea"
                   type="text"
-                  placeholder="যেমন: কক্সবাজার / চট্টগ্রাম / বিদেশ"
+                  placeholder="যেমন: সিলেট / ঢাকা / বিদেশ"
                   className="form-control"
                   value={careerArea}
                   onChange={(e) => setCareerArea(e.target.value)}

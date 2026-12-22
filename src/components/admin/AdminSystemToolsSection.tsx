@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { sanitizeDigitsInput } from '../../utils/bengaliText';
 import Swal from 'sweetalert2';
 import {
   BulkSelectBar,
@@ -51,7 +52,7 @@ export function AdminSystemToolsSection({
     isSuperAdmin ? 'rbac' : 'import'
   );
   const [csvText, setCsvText] = useState(
-    'nameBn,mobile,gender,district,courseId,batch\nমোঃ আরিফ হোসেন,01712345678,পুরুষ,কক্সবাজার,driving-auto,ব্যাচ-০১'
+    'nameBn,mobile,gender,district,courseId,batch\nমোঃ আরিফ হোসেন,01712345678,পুরুষ,সিলেট,driving-auto,ব্যাচ-০১'
   );
   const [importing, setImporting] = useState(false);
 
@@ -335,7 +336,7 @@ export function AdminSystemToolsSection({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ramu_ttc_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `fenchuganj_ttc_backup_${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1434,7 +1435,7 @@ export function AdminSystemToolsSection({
               className="form-control tabular-nums"
               placeholder="নতুন ৬ ডিজিটের নিরাপত্তা PIN"
               value={newPin}
-              onChange={(e) => setNewPin(e.target.value.replace(/[^0-9]/g, ''))}
+              onChange={(e) => setNewPin(sanitizeDigitsInput(e.target.value, 6))}
             />
             <div className="flex flex-wrap gap-2">
               <button

@@ -46,8 +46,8 @@ export function AdminJobCircularsSection({
   token,
   jobCirculars,
   govtSealUrl,
-  defaultOfficeName = 'অধ্যক্ষের কার্যালয়, কারিগরি প্রশিক্ষণ কেন্দ্র, রামু',
-  defaultAddress = 'রামু, কক্সবাজার',
+  defaultOfficeName = 'অধ্যক্ষের কার্যালয়, ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র',
+  defaultAddress = 'ফেঞ্চুগঞ্জ, সিলেট-৩১১৬',
   onRefresh,
 }: AdminJobCircularsSectionProps) {
   const [showBuilder, setShowBuilder] = useState(false);

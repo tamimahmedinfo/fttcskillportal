@@ -4,6 +4,7 @@ import { useSiteSettings } from '../hooks/useSiteSettings';
 import { useStudentSession } from '../hooks/useStudentSession';
 import { sanitizeHexColor } from '../utils/themeEngine';
 import { EASE_SMOOTH } from './MotionPrimitives';
+import { openPortalCommandPalette } from './PortalCommandPalette';
 
 interface PortalHeaderProps {
   currentPath: string;
@@ -228,6 +229,20 @@ export function PortalHeader({ currentPath, onNavigate }: PortalHeaderProps) {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <motion.button
+            type="button"
+            whileHover={{ y: -1, scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={openPortalCommandPalette}
+            aria-label="দ্রুত অনুসন্ধান (Ctrl+K)"
+            title="দ্রুত অনুসন্ধান (Ctrl+K)"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-xl border border-[var(--line)] bg-[#fafbf9] text-[var(--green-900)] hover:bg-[var(--green-50)] cursor-pointer shrink-0 text-xs font-bold"
+          >
+            <i className="bi bi-search text-sm" aria-hidden="true"></i>
+            <span className="hidden xl:inline text-[11px] text-[var(--muted)] border border-[var(--line)] bg-white px-1.5 py-0.5 rounded-md">
+              Ctrl K
+            </span>
+          </motion.button>
           {studentSession.isLoggedIn && (
             <motion.a
               href="/profile?tab=mail"

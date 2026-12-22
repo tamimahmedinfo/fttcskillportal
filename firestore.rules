@@ -35,7 +35,10 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerified() && request.auth.token.email == 'tamimahmed139mm@gmail.com';
+      return isVerified() &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'tamimahmed139mm@gmail.com';
     }
 
     function isAdmin() {
@@ -111,7 +114,7 @@ service cloud.firestore {
         isValidId(data.id) &&
         data.isPublic is bool &&
         data.payload is map &&
-        data.payload.keys().size() <= 80 &&
+        data.payload.keys().size() <= 120 &&
         optStr(data, 'updatedBy', 128) &&
         data.updatedAt is timestamp;
     }
@@ -149,7 +152,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'batchCode', 'title', 'courseId', 'seats', 'status', 'updatedAt']) &&
         data.keys().hasOnly([
           'id', 'batchCode', 'title', 'courseId', 'courseName', 'level', 'cycleNo',
-          'seats', 'applicationFee', 'applicationStart', 'applicationDeadline',
+          'seats', 'applicationFee', 'shifts', 'applicationStart', 'applicationDeadline',
           'examDate', 'examTime', 'examVenue', 'status', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.id) &&
@@ -161,6 +164,7 @@ service cloud.firestore {
         optStr(data, 'cycleNo', 60) &&
         (data.seats is int || data.seats is float) && data.seats >= 0 && data.seats <= 5000 &&
         optNum(data, 'applicationFee', 0, 100000) &&
+        optStrList(data, 'shifts', 10) &&
         optStr(data, 'applicationStart', 40) &&
         optStr(data, 'applicationDeadline', 40) &&
         optStr(data, 'examDate', 40) &&

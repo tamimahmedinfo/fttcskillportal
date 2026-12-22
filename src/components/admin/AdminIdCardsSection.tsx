@@ -146,11 +146,11 @@ export function AdminIdCardsSection({
     try {
       await exportElementToA4Pdf({
         element: sheetRef.current,
-        filename: `RamuTTC-Trainee-ID-Cards-${getTodayDateISO()}.pdf`,
+        filename: `FenchuganjTTC-Trainee-ID-Cards-${getTodayDateISO()}.pdf`,
         orientation: 'portrait',
         marginMm: 0,
         fitSinglePageIfClose: true,
-        continuationHeader: 'প্রশিক্ষণার্থী আইডি কার্ড শীট — টিটিসি রামু',
+        continuationHeader: 'প্রশিক্ষণার্থী আইডি কার্ড শীট — ফেঞ্চুগঞ্জ টিটিসি',
       });
     } catch (err) {
       console.error('ID cards PDF export failed:', err);

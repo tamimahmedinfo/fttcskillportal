@@ -141,7 +141,7 @@ export function AdminAnalyticsSection({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `ramu_ttc_report_${new Date().toISOString().slice(0, 10)}.xls`;
+    link.download = `fenchuganj_ttc_report_${new Date().toISOString().slice(0, 10)}.xls`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -328,7 +328,7 @@ export function AdminAnalyticsSection({
             type="button"
             onClick={() =>
               onDownloadCsv(
-                'ramuttc-trade-analytics.csv',
+                'fenchuganjttc-trade-analytics.csv',
                 ['Course Code', 'Course Name', 'Seats', 'Applied', 'Selected', 'Fill %', 'Certificates', 'Faculty'],
                 tradeStats.map((t) => [
                   t.codePrefix,

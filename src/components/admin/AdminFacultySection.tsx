@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import Swal from 'sweetalert2';
 import { getFacultyProfileRichnessCount, normalizeAssignedCourseIds } from '../../data/trainerScope';
-import { getSafeInitials } from '../../utils/bengaliText';
+import { getSafeInitials, sanitizePhoneInput } from '../../utils/bengaliText';
 import type { CourseItem, FacultyMember, FacultyStatus } from '../../types';
 import { BulkSelectBar, confirmAndRunBulkDelete, useBulkSelection } from './BulkSelectBar';
+import { AdminBulkEntryModal } from './AdminBulkEntryModal';
 
 interface AdminFacultySectionProps {
   token: string;
@@ -61,6 +62,7 @@ export function AdminFacultySection({
   const [deptFilter, setDeptFilter] = useState('সব');
   const [statusFilter, setStatusFilter] = useState<'সব' | FacultyStatus>('সব');
   const [showCreateForm, setShowCreateForm] = useState(faculty.length === 0);
+  const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [editingMember, setEditingMember] = useState<FacultyMember | null>(null);
   const [brokenPhotoIds, setBrokenPhotoIds] = useState<Record<string, boolean>>({});
@@ -441,21 +443,31 @@ export function AdminFacultySection({
                 ট্রেডভিত্তিক প্রশিক্ষক, অধ্যক্ষ ও প্রশাসনিক কর্মকর্তাদের ডিরেক্টরি পরিচালনা করুন
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowCreateForm((v) => !v)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border ${
-                showCreateForm
-                  ? 'border-[var(--line)] bg-white text-[var(--ink)]'
-                  : 'border-0 bg-[var(--green-900)] text-white'
-              }`}
-            >
-              <i
-                className={`bi ${showCreateForm ? 'bi-chevron-up' : 'bi-person-plus-fill'}`}
-                aria-hidden="true"
-              ></i>
-              <span>{showCreateForm ? 'ফর্ম লুকান' : 'নতুন প্রশিক্ষক যোগ করুন'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(true)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border border-[var(--green-700)] bg-[var(--green-50)] text-[var(--green-900)] hover:bg-[var(--green-900)] hover:text-white transition-colors"
+              >
+                <i className="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                <span>বাল্ক এন্ট্রি</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCreateForm((v) => !v)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 border ${
+                  showCreateForm
+                    ? 'border-[var(--line)] bg-white text-[var(--ink)]'
+                    : 'border-0 bg-[var(--green-900)] text-white'
+                }`}
+              >
+                <i
+                  className={`bi ${showCreateForm ? 'bi-chevron-up' : 'bi-person-plus-fill'}`}
+                  aria-hidden="true"
+                ></i>
+                <span>{showCreateForm ? 'ফর্ম লুকান' : 'নতুন প্রশিক্ষক যোগ করুন'}</span>
+              </button>
+            </div>
           </div>
 
           {showCreateForm && (
@@ -545,11 +557,12 @@ export function AdminFacultySection({
                 <input
                   id="facPhone"
                   type="tel"
-                  maxLength={11}
+                  inputMode="tel"
+                  maxLength={16}
                   placeholder="01XXXXXXXXX"
                   className="form-control"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
                 />
               </div>
               <div>
@@ -573,7 +586,7 @@ export function AdminFacultySection({
               <input
                 id="facEmail"
                 type="email"
-                placeholder="instructor@ramuttc.example.org"
+                placeholder="instructor@fenchuganjttc.example.org"
                 className="form-control"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -657,7 +670,7 @@ export function AdminFacultySection({
               type="button"
               onClick={() =>
                 onDownloadCsv(
-                  'ramuttc-faculty-directory.csv',
+                  'fenchuganjttc-faculty-directory.csv',
                   ['Name (Bn)', 'Name (En)', 'Designation', 'Department', 'Qualification', 'Phone', 'Email', 'Status', 'Public'],
                   filtered.map((f) => [
                     f.nameBn,
@@ -993,12 +1006,14 @@ export function AdminFacultySection({
                 <input
                   id="efPhone"
                   type="tel"
+                  inputMode="tel"
+                  maxLength={16}
                   className="form-control"
                   value={editingMember.phone}
                   onChange={(e) =>
                     setEditingMember({
                       ...editingMember,
-                      phone: e.target.value.replace(/[^0-9]/g, ''),
+                      phone: sanitizePhoneInput(e.target.value),
                     })
                   }
                 />
@@ -1262,6 +1277,16 @@ export function AdminFacultySection({
             </div>
           </form>
         </div>
+      )}
+      {showBulkModal && (
+        <AdminBulkEntryModal
+          open
+          kind="faculty"
+          token={token}
+          courses={courses}
+          onClose={() => setShowBulkModal(false)}
+          onSuccess={onRefresh}
+        />
       )}
     </div>
   );

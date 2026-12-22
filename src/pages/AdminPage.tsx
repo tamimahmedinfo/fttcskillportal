@@ -10,8 +10,10 @@ import { AdminFacultySection } from '../components/admin/AdminFacultySection';
 import { AdminFinanceAdvancedSection } from '../components/admin/AdminFinanceAdvancedSection';
 import { AdminIdCardsSection } from '../components/admin/AdminIdCardsSection';
 import { AdminJobCircularsSection } from '../components/admin/AdminJobCircularsSection';
+import { AdminMonthlyRegistersSection } from '../components/admin/AdminMonthlyRegistersSection';
 import { AdminOperationsSection } from '../components/admin/AdminOperationsSection';
 import { AdminPdfTemplatesSection } from '../components/admin/AdminPdfTemplatesSection';
+import { AdminReceiptGeneratorSection } from '../components/admin/AdminReceiptGeneratorSection';
 import { AdminResultsSection } from '../components/admin/AdminResultsSection';
 import { AdminSmartControlCenter } from '../components/admin/AdminSmartControlCenter';
 import { AdminThemeControlSection } from '../components/admin/AdminThemeControlSection';
@@ -28,6 +30,28 @@ import {
 } from '../components/admin/BulkSelectBar';
 import { CourseEnrollmentTrendsChart } from '../components/admin/CourseEnrollmentTrendsChart';
 import { PaymentReconciliationWidget } from '../components/admin/PaymentReconciliationWidget';
+import { ShiftCountEditor } from '../components/admin/ShiftCountEditor';
+import {
+  AdminBulkEntryModal,
+  type BulkEntityKind,
+  type BulkEntryMode,
+} from '../components/admin/AdminBulkEntryModal';
+import {
+  buildAttendanceDateColumns,
+  clampAttendanceDayCount,
+  resolveSessionForColumn,
+  type AttendanceDateColumnMode,
+} from '../utils/attendanceDates';
+import { sanitizeDigitsInput } from '../utils/bengaliText';
+import {
+  DEFAULT_FALLBACK_SHIFTS,
+  formatFeeLabelBn,
+  normalizeShiftsList,
+  parseFeeInput,
+  parseSeatsInput,
+  resolveEntityFee,
+  resolveEntityShifts,
+} from '../utils/batchConfig';
 import { BulkDocumentsPanel } from '../components/BulkDocumentsPanel';
 import { InternalMailClient } from '../components/InternalMailClient';
 import { JobApplicationDocumentView } from '../components/JobApplicationDocumentView';
@@ -80,19 +104,19 @@ import type {
 
 const DEFAULT_ADMIN_SMS_CONFIG: SmsAutomationConfig = {
   enabled: true,
-  senderId: 'RAMU-TTC',
+  senderId: 'FENCHUGANJ-TTC',
   autoOnApply: true,
   autoOnAdmissionSelected: true,
   autoOnMeritPublished: true,
   autoOnPaymentConfirmed: true,
   applyTemplate:
-    'অভিনন্দন {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।',
+    'অভিনন্দন {name}! ফেঞ্চুগঞ্জ টিটিসি-তে {course} ({batch}) কোর্সে আপনার ভর্তি আবেদন গৃহীত হয়েছে। রোল নং: {ref}। পোর্টালে ফর্ম/স্ট্যাটাস দেখুন।',
   selectedTemplate:
-    'সুখবর {name}! রামু টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।',
+    'সুখবর {name}! ফেঞ্চুগঞ্জ টিটিসি-তে {course} ({batch}) কোর্সে আপনি প্রাথমিকভাবে নির্বাচিত হয়েছেন। রোল: {ref}। প্রবেশপত্র পোর্টাল থেকে ডাউনলোড করুন।',
   meritTemplate:
     'অভিনন্দন {name}! {course} ভর্তি পরীক্ষার মেধাতালিকায় আপনি নির্বাচিত (মেধাক্রম #{meritRank}) হয়েছেন। রোল: {ref}। দ্রুত ভর্তি প্রক্রিয়া সম্পন্ন করুন।',
   paymentTemplate:
-    'রামু টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।',
+    'ফেঞ্চুগঞ্জ টিটিসি পেমেন্ট নিশ্চিত: {name} (রোল: {ref}), {course}-এর ফি ৳{amount} ({method}) সফলভাবে পরিশোধিত হয়েছে। TrxID: {trxId}।',
 };
 
 type AdminSection =
@@ -102,6 +126,7 @@ type AdminSection =
   | 'student_users'
   | 'admission_results'
   | 'attendance_sheets'
+  | 'monthly_registers'
   | 'bulk_docs'
   | 'results'
   | 'id_cards'
@@ -111,6 +136,7 @@ type AdminSection =
   | 'internal_mail'
   | 'sms_payments'
   | 'finance_advanced'
+  | 'receipt_hub'
   | 'operations'
   | 'staff_hr'
   | 'extended_hub'
@@ -306,13 +332,33 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [batchLevel, setBatchLevel] = useState('NTVQF Level-1');
   const [batchCycleNo, setBatchCycleNo] = useState('Cycle-05');
   const [batchSeats, setBatchSeats] = useState('30');
-  const [batchFee, setBatchFee] = useState('500');
+  const [batchFee, setBatchFee] = useState('');
+  const [batchShifts, setBatchShifts] = useState<string[]>([...DEFAULT_FALLBACK_SHIFTS]);
   const [batchStart, setBatchStart] = useState(() => getTodayDateISO());
   const [batchDeadline, setBatchDeadline] = useState('2027-02-28');
   const [batchExamDate, setBatchExamDate] = useState('To Be Announced');
   const [batchExamTime, setBatchExamTime] = useState('10:00 AM');
-  const [batchExamVenue, setBatchExamVenue] = useState('Academic Building, Ramu TTC.');
+  const [batchExamVenue, setBatchExamVenue] = useState('Academic Building, Fenchuganj TTC.');
   const [batchStatus, setBatchStatus] = useState<BatchStatus>('ভর্তি খোলা');
+  const [editingBatch, setEditingBatch] = useState<AdmissionBatch | null>(null);
+  const [ebTitle, setEbTitle] = useState('');
+  const [ebCode, setEbCode] = useState('');
+  const [ebCourseId, setEbCourseId] = useState('');
+  const [ebLevel, setEbLevel] = useState('');
+  const [ebCycleNo, setEbCycleNo] = useState('');
+  const [ebSeats, setEbSeats] = useState('');
+  const [ebFee, setEbFee] = useState('');
+  const [ebShifts, setEbShifts] = useState<string[]>([...DEFAULT_FALLBACK_SHIFTS]);
+  const [ebStart, setEbStart] = useState('');
+  const [ebDeadline, setEbDeadline] = useState('');
+  const [ebExamDate, setEbExamDate] = useState('');
+  const [ebExamTime, setEbExamTime] = useState('');
+  const [ebExamVenue, setEbExamVenue] = useState('');
+  const [ebStatus, setEbStatus] = useState<BatchStatus>('ভর্তি খোলা');
+  const [ebSyncApps, setEbSyncApps] = useState(true);
+  const [savingBatchEdit, setSavingBatchEdit] = useState(false);
+  const [bulkModalKind, setBulkModalKind] = useState<BulkEntityKind | null>(null);
+  const [bulkModalInitialMode, setBulkModalInitialMode] = useState<BulkEntryMode>('table');
 
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [batchTab, setBatchTab] = useState<'data' | 'attendance'>('data');
@@ -322,11 +368,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [showBatchSettings, setShowBatchSettings] = useState(false);
 
   // Batch edit settings inside workspace
+  const [wbTitle, setWbTitle] = useState('');
+  const [wbBatchCode, setWbBatchCode] = useState('');
+  const [wbCourseId, setWbCourseId] = useState('');
+  const [wbShifts, setWbShifts] = useState<string[]>([...DEFAULT_FALLBACK_SHIFTS]);
   const [wbDeadline, setWbDeadline] = useState('');
   const [wbStart, setWbStart] = useState('');
   const [wbStatus, setWbStatus] = useState<BatchStatus>('ভর্তি খোলা');
   const [wbSeats, setWbSeats] = useState('30');
-  const [wbFee, setWbFee] = useState('500');
+  const [wbFee, setWbFee] = useState('0');
   const [wbLevel, setWbLevel] = useState('');
   const [wbCycleNo, setWbCycleNo] = useState('');
   const [wbExamDate, setWbExamDate] = useState('');
@@ -348,6 +398,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [sheetCustomTitle, setSheetCustomTitle] = useState('');
   const [sheetRoom, setSheetRoom] = useState('হল-০১, একাডেমিক ভবন (নিচতলা)');
   const [sheetDateLabel, setSheetDateLabel] = useState(() => getTodayDateISO());
+  const [sheetDateMode, setSheetDateMode] = useState<AttendanceDateColumnMode>('range');
+  const [sheetStartDate, setSheetStartDate] = useState(() => getTodayDateISO());
+  const [sheetDayCount, setSheetDayCount] = useState('15');
+  const [sheetSkipFriday, setSheetSkipFriday] = useState(true);
+  const [sheetSkipSaturday, setSheetSkipSaturday] = useState(false);
+  const [sheetCustomDates, setSheetCustomDates] = useState<string[]>([]);
+  const [sheetCustomDateDraft, setSheetCustomDateDraft] = useState(() => getTodayDateISO());
+  const [sheetCustomDatesPaste, setSheetCustomDatesPaste] = useState('');
+  const [sheetFillSavedMarks, setSheetFillSavedMarks] = useState(true);
+  const [sheetShowPercent, setSheetShowPercent] = useState(true);
+  const [sheetShowSignCol, setSheetShowSignCol] = useState(false);
   const [generatingSheetPdf, setGeneratingSheetPdf] = useState(false);
   const sheetRef = useRef<HTMLDivElement | null>(null);
 
@@ -357,10 +418,12 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [courseCode, setCourseCode] = useState('');
   const [courseDuration, setCourseDuration] = useState('৩ মাস');
   const [courseSeats, setCourseSeats] = useState('30');
+  const [courseAdmissionFee, setCourseAdmissionFee] = useState('');
+  const [courseShifts, setCourseShifts] = useState<string[]>([...DEFAULT_FALLBACK_SHIFTS]);
   const [courseMinAge, setCourseMinAge] = useState('18');
   const [courseMaxAge, setCourseMaxAge] = useState('45');
   const [courseSession, setCourseSession] = useState('জানুয়ারি–মার্চ ২০২৭');
-  const [courseVenue, setCourseVenue] = useState('Academic Building, Ramu TTC.');
+  const [courseVenue, setCourseVenue] = useState('Academic Building, Fenchuganj TTC.');
   const [courseDesc, setCourseDesc] = useState('');
   const [courseImageUrl, setCourseImageUrl] = useState('');
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null);
@@ -403,7 +466,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   const [bulkJobStatus, setBulkJobStatus] = useState<JobApplication['status']>('শর্টলিস্টেড');
   const [bulkInterviewDate, setBulkInterviewDate] = useState('');
   const [bulkInterviewTime, setBulkInterviewTime] = useState('10:00 AM');
-  const [bulkInterviewVenue, setBulkInterviewVenue] = useState('টিটিসি রামু সম্মেলন কক্ষ');
+  const [bulkInterviewVenue, setBulkInterviewVenue] = useState('ফেঞ্চুগঞ্জ টিটিসি সম্মেলন কক্ষ');
 
   useEffect(() => {
     fetch('/api/admin/auth-status')
@@ -460,7 +523,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     }
   }, []);
 
-  const settings = useSiteSettings(data?.settings);
+  const settings = useSiteSettings(data?.settings, { preferOverride: true });
   const firebase = useFirebase();
   const autoSync = useAdminAutoCloudSync({
     token,
@@ -571,7 +634,11 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   useEffect(() => {
     if (!activeBatch) return;
     const matchedCourse = courses.find((c) => c.id === activeBatch.courseId);
-    const resolvedFee = activeBatch.applicationFee ?? matchedCourse?.admissionFee ?? 500;
+    const resolvedFee = resolveEntityFee(activeBatch, matchedCourse);
+    setWbTitle(activeBatch.title);
+    setWbBatchCode(activeBatch.batchCode);
+    setWbCourseId(activeBatch.courseId);
+    setWbShifts(resolveEntityShifts(activeBatch, matchedCourse));
     setWbStart(activeBatch.applicationStart);
     setWbDeadline(activeBatch.applicationDeadline);
     setWbStatus(activeBatch.status);
@@ -1077,8 +1144,17 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
       const matchedBatch = batches.find(
         (b) => b.id === app.batchId || (b.title === app.batch && b.courseId === app.courseId)
       );
-      const resolvedBatchFee = matchedBatch?.applicationFee ?? matchedCourse?.admissionFee ?? 500;
-      const feeAmount = resolvedBatchFee > 0 ? resolvedBatchFee : 500;
+      const resolvedBatchFee = resolveEntityFee(matchedBatch, matchedCourse);
+      if (resolvedBatchFee <= 0) {
+        await Swal.fire({
+          icon: 'info',
+          title: 'আবেদন ফি বিনামূল্যে (৳০)',
+          text: 'এই ব্যাচে আবেদন ফি ০ টাকা নির্ধারিত আছে। পেমেন্ট গ্রহণ করার প্রয়োজন নেই।',
+          confirmButtonColor: '#0c3b2e',
+        });
+        return;
+      }
+      const feeAmount = resolvedBatchFee;
       const res = await fetch('/api/admin/payments', {
         method: 'POST',
         headers: {
@@ -1314,14 +1390,133 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   }
 
   // Batch CRUD handlers
+  function openEditBatchModal(batch: AdmissionBatch) {
+    const matchedCourse = courses.find((c) => c.id === batch.courseId);
+    setEditingBatch(batch);
+    setEbTitle(batch.title);
+    setEbCode(batch.batchCode);
+    setEbCourseId(batch.courseId);
+    setEbLevel(batch.level);
+    setEbCycleNo(batch.cycleNo);
+    setEbSeats(String(batch.seats));
+    setEbFee(String(resolveEntityFee(batch, matchedCourse)));
+    setEbShifts(resolveEntityShifts(batch, matchedCourse));
+    setEbStart(batch.applicationStart);
+    setEbDeadline(batch.applicationDeadline);
+    setEbExamDate(batch.examDate);
+    setEbExamTime(batch.examTime);
+    setEbExamVenue(batch.examVenue);
+    setEbStatus(batch.status);
+    setEbSyncApps(true);
+  }
+
+  async function handleSaveEditedBatch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!token || !editingBatch) return;
+    const parsedFee = parseFeeInput(ebFee);
+    if (parsedFee === undefined) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'আবেদন ফি দিন',
+        text: 'ফি অবশ্যই একটি বৈধ সংখ্যা হতে হবে (ফ্রি হলে 0 লিখুন)।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const parsedSeats = parseSeatsInput(ebSeats);
+    if (parsedSeats === undefined) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'সঠিক আসন সংখ্যা দিন',
+        text: 'আসন সংখ্যা ১ থেকে ৫০০০ এর মধ্যে হতে হবে।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const cleanedShifts = normalizeShiftsList(ebShifts);
+    if (cleanedShifts.length === 0) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'কমপক্ষে একটি শিফট দিন',
+        text: 'ব্যাচে অন্তত ১টি শিফটের নাম/সময় লিখুন।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    setSavingBatchEdit(true);
+    try {
+      const res = await fetch(`/api/admin/batches/${encodeURIComponent(editingBatch.id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: ebTitle.trim(),
+          batchCode: ebCode.trim().toUpperCase(),
+          courseId: ebCourseId,
+          level: ebLevel.trim(),
+          cycleNo: ebCycleNo.trim(),
+          seats: parsedSeats,
+          applicationFee: parsedFee,
+          shifts: cleanedShifts,
+          applicationStart: ebStart,
+          applicationDeadline: ebDeadline,
+          examDate: ebExamDate.trim(),
+          examTime: ebExamTime.trim(),
+          examVenue: ebExamVenue.trim(),
+          status: ebStatus,
+          syncToApplications: ebSyncApps,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) {
+        await Swal.fire({
+          icon: 'error',
+          title: 'ব্যাচ আপডেট হয়নি',
+          text: json.message || 'তথ্য সংরক্ষণ করতে সমস্যা হয়েছে।',
+          confirmButtonColor: '#0c3b2e',
+        });
+        return;
+      }
+      setEditingBatch(null);
+      await loadDashboard(token);
+      await Swal.fire({
+        icon: 'success',
+        title: 'ব্যাচের তথ্য হালনাগাদ হয়েছে',
+        text: `ফি: ${formatFeeLabelBn(parsedFee)} · শিফট: ${cleanedShifts.length}টি`,
+        confirmButtonColor: '#0c3b2e',
+      });
+    } finally {
+      setSavingBatchEdit(false);
+    }
+  }
+
   async function handleCreateBatch(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!token) return;
     const selectedCourse = courses.find((c) => c.id === batchCourseId);
-    const parsedBatchFee =
-      batchFee.trim() === ''
-        ? (selectedCourse?.admissionFee ?? 500)
-        : Math.max(0, Math.min(50000, Math.round(Number(batchFee) || 0)));
+    const parsedBatchFee = parseFeeInput(batchFee);
+    if (parsedBatchFee === undefined) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'আবেদন ফি উল্লেখ করুন',
+        text: 'আপনি যেই ফি নির্ধারণ করতে চান তা লিখুন (বিনামূল্যে হলে 0 লিখুন)।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const parsedSeats = parseSeatsInput(batchSeats) ?? selectedCourse?.seats ?? 30;
+    const cleanedShifts = normalizeShiftsList(batchShifts);
+    if (cleanedShifts.length === 0) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'শিফটের নাম লিখুন',
+        text: 'ব্যাচে কমপক্ষে ১টি শিফট নির্ধারণ করুন।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
     const res = await fetch('/api/admin/batches', {
       method: 'POST',
       headers: {
@@ -1329,36 +1524,41 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        title: batchTitle,
-        batchCode,
+        title: batchTitle.trim(),
+        batchCode: batchCode.trim().toUpperCase(),
         courseId: batchCourseId,
-        level: batchLevel,
-        cycleNo: batchCycleNo,
-        seats: Number(batchSeats),
+        level: batchLevel.trim(),
+        cycleNo: batchCycleNo.trim(),
+        seats: parsedSeats,
         applicationFee: parsedBatchFee,
+        shifts: cleanedShifts,
         applicationStart: batchStart,
         applicationDeadline: batchDeadline,
-        examDate: batchExamDate,
-        examTime: batchExamTime,
-        examVenue: batchExamVenue,
+        examDate: batchExamDate.trim(),
+        examTime: batchExamTime.trim(),
+        examVenue: batchExamVenue.trim(),
         status: batchStatus,
       }),
     });
-    if (res.ok) {
-      setBatchTitle('');
-      setBatchCode('');
-      setBatchFee(String(selectedCourse?.admissionFee ?? 500));
-      await loadDashboard(token);
+    const json = (await res.json().catch(() => ({}))) as { message?: string };
+    if (!res.ok) {
       await Swal.fire({
-        icon: 'success',
-        title: 'নতুন ভর্তি ব্যাচ তৈরি হয়েছে',
-        text:
-          parsedBatchFee === 0
-            ? 'আবেদন ফি: বিনামূল্যে (৳০) নির্ধারিত হয়েছে।'
-            : `আবেদন ফি: ৳${parsedBatchFee} নির্ধারিত হয়েছে।`,
+        icon: 'error',
+        title: 'ব্যাচ তৈরি করা যায়নি',
+        text: json.message || 'সঠিক তথ্য দিয়ে আবার চেষ্টা করুন।',
         confirmButtonColor: '#0c3b2e',
       });
+      return;
     }
+    setBatchTitle('');
+    setBatchCode('');
+    await loadDashboard(token);
+    await Swal.fire({
+      icon: 'success',
+      title: 'নতুন ভর্তি ব্যাচ তৈরি হয়েছে',
+      text: `আবেদন ফি: ${formatFeeLabelBn(parsedBatchFee)} · শিফট: ${cleanedShifts.length}টি`,
+      confirmButtonColor: '#0c3b2e',
+    });
   }
 
   async function handleUpdateBatchStatus(batch: AdmissionBatch, nextStatus: BatchStatus) {
@@ -1377,10 +1577,36 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   async function handleSaveBatchWorkspaceSettings(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!token || !activeBatch) return;
-    const parsedWbFee =
-      wbFee.trim() === ''
-        ? activeBatch.applicationFee
-        : Math.max(0, Math.min(50000, Math.round(Number(wbFee) || 0)));
+    const parsedWbFee = parseFeeInput(wbFee);
+    if (parsedWbFee === undefined) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'আবেদন ফি দিন',
+        text: 'বৈধ ফি লিখুন (বিনামূল্যে হলে 0 লিখুন)।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const parsedWbSeats = parseSeatsInput(wbSeats);
+    if (parsedWbSeats === undefined) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'সঠিক আসন সংখ্যা দিন',
+        text: 'আসন সংখ্যা ১ থেকে ৫০০০ এর মধ্যে হতে হবে।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const cleanedShifts = normalizeShiftsList(wbShifts);
+    if (cleanedShifts.length === 0) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'কমপক্ষে একটি শিফট দিন',
+        text: 'ব্যাচে অন্তত ১টি শিফটের নাম/সময় লিখুন।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
     const res = await fetch(`/api/admin/batches/${encodeURIComponent(activeBatch.id)}`, {
       method: 'PATCH',
       headers: {
@@ -1388,28 +1614,41 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
+        title: wbTitle.trim() || activeBatch.title,
+        batchCode: wbBatchCode.trim().toUpperCase() || activeBatch.batchCode,
+        courseId: wbCourseId || activeBatch.courseId,
         applicationStart: wbStart,
         applicationDeadline: wbDeadline,
         status: wbStatus,
-        seats: Number(wbSeats) || activeBatch.seats,
+        seats: parsedWbSeats,
         applicationFee: parsedWbFee,
-        level: wbLevel,
-        cycleNo: wbCycleNo,
-        examDate: wbExamDate,
-        examTime: wbExamTime,
-        examVenue: wbExamVenue,
+        shifts: cleanedShifts,
+        level: wbLevel.trim(),
+        cycleNo: wbCycleNo.trim(),
+        examDate: wbExamDate.trim(),
+        examTime: wbExamTime.trim(),
+        examVenue: wbExamVenue.trim(),
         syncToApplications: wbSyncApps,
       }),
     });
-    if (res.ok) {
-      setShowBatchSettings(false);
-      await loadDashboard(token);
+    const json = (await res.json().catch(() => ({}))) as { message?: string };
+    if (!res.ok) {
       await Swal.fire({
-        icon: 'success',
-        title: 'ব্যাচের সময়সীমা ও তথ্য সংরক্ষিত হয়েছে',
+        icon: 'error',
+        title: 'আপডেট ব্যর্থ হয়েছে',
+        text: json.message || 'ব্যাচের তথ্য সংরক্ষণ করা যায়নি।',
         confirmButtonColor: '#0c3b2e',
       });
+      return;
     }
+    setShowBatchSettings(false);
+    await loadDashboard(token);
+    await Swal.fire({
+      icon: 'success',
+      title: 'ব্যাচের তথ্য, ফি ও শিফট সংরক্ষিত হয়েছে',
+      text: `ফি: ${formatFeeLabelBn(parsedWbFee)} · শিফট: ${cleanedShifts.length}টি`,
+      confirmButtonColor: '#0c3b2e',
+    });
   }
 
   async function handleDeleteBatch(batch: AdmissionBatch) {
@@ -1552,6 +1791,26 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
   async function handleAddCourse(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!token) return;
+    const parsedFee = parseFeeInput(courseAdmissionFee);
+    if (parsedFee === undefined) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'কোর্সের আবেদন ফি দিন',
+        text: 'ফি লিখুন (বিনামূল্যে হলে 0 লিখুন)।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
+    const cleanedShifts = normalizeShiftsList(courseShifts);
+    if (cleanedShifts.length === 0) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'শিফটের নাম লিখুন',
+        text: 'কমপক্ষে ১টি শিফট নির্ধারণ করুন।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
     const res = await fetch('/api/admin/courses', {
       method: 'POST',
       headers: {
@@ -1559,55 +1818,88 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({
-        titleBn: courseTitleBn,
-        titleEn: courseTitleEn || courseTitleBn,
-        codePrefix: courseCode,
-        duration: courseDuration,
-        seats: Number(courseSeats),
-        minAge: Number(courseMinAge),
-        maxAge: Number(courseMaxAge),
-        session: courseSession,
-        examVenue: courseVenue,
-        description: courseDesc,
-        imageUrl: courseImageUrl,
+        titleBn: courseTitleBn.trim(),
+        titleEn: (courseTitleEn || courseTitleBn).trim(),
+        codePrefix: courseCode.trim().toUpperCase(),
+        duration: courseDuration.trim(),
+        seats: parseSeatsInput(courseSeats) ?? 30,
+        admissionFee: parsedFee,
+        shifts: cleanedShifts,
+        minAge: Number(sanitizeDigitsInput(courseMinAge, 2)) || 18,
+        maxAge: Number(sanitizeDigitsInput(courseMaxAge, 2)) || 45,
+        session: courseSession.trim(),
+        examVenue: courseVenue.trim(),
+        description: courseDesc.trim(),
+        imageUrl: courseImageUrl.trim(),
       }),
     });
-    if (res.ok) {
-      setCourseTitleBn('');
-      setCourseTitleEn('');
-      setCourseCode('');
-      setCourseDesc('');
-      setCourseImageUrl('');
-      await loadDashboard(token);
+    const json = (await res.json().catch(() => ({}))) as { message?: string };
+    if (!res.ok) {
       await Swal.fire({
-        icon: 'success',
-        title: 'নতুন ট্রেড / কোর্স যোগ হয়েছে',
-        text: 'ভর্তি ফর্ম এবং মূল পোর্টালে এখন এটি দেখা যাবে।',
+        icon: 'error',
+        title: 'ট্রেড যোগ করা যায়নি',
+        text: json.message || 'সঠিক তথ্য দিয়ে পুনরায় চেষ্টা করুন।',
         confirmButtonColor: '#0c3b2e',
       });
+      return;
     }
+    setCourseTitleBn('');
+    setCourseTitleEn('');
+    setCourseCode('');
+    setCourseAdmissionFee('');
+    setCourseDesc('');
+    setCourseImageUrl('');
+    await loadDashboard(token);
+    await Swal.fire({
+      icon: 'success',
+      title: 'নতুন ট্রেড / কোর্স যোগ হয়েছে',
+      text: `আবেদন ফি: ${formatFeeLabelBn(parsedFee)} · শিফট: ${cleanedShifts.length}টি`,
+      confirmButtonColor: '#0c3b2e',
+    });
   }
 
   async function handleSaveEditedCourse(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!token || !editingCourse) return;
+    const cleanedShifts = normalizeShiftsList(editingCourse.shifts);
+    if (cleanedShifts.length === 0) {
+      await Swal.fire({
+        icon: 'warning',
+        title: 'শিফটের নাম লিখুন',
+        text: 'কমপক্ষে ১টি শিফট নির্ধারণ করুন।',
+        confirmButtonColor: '#0c3b2e',
+      });
+      return;
+    }
     const res = await fetch(`/api/admin/courses/${encodeURIComponent(editingCourse.id)}`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify(editingCourse),
+      body: JSON.stringify({
+        ...editingCourse,
+        admissionFee: parseFeeInput(editingCourse.admissionFee ?? 0) ?? 0,
+        shifts: cleanedShifts,
+      }),
     });
-    if (res.ok) {
-      setEditingCourse(null);
-      await loadDashboard(token);
+    const json = (await res.json().catch(() => ({}))) as { message?: string };
+    if (!res.ok) {
       await Swal.fire({
-        icon: 'success',
-        title: 'ট্রেড তথ্য আপডেট হয়েছে',
+        icon: 'error',
+        title: 'ট্রেড আপডেট হয়নি',
+        text: json.message || 'তথ্য সংরক্ষণে সমস্যা হয়েছে।',
         confirmButtonColor: '#0c3b2e',
       });
+      return;
     }
+    setEditingCourse(null);
+    await loadDashboard(token);
+    await Swal.fire({
+      icon: 'success',
+      title: 'ট্রেড তথ্য আপডেট হয়েছে',
+      confirmButtonColor: '#0c3b2e',
+    });
   }
 
   async function handleToggleCourse(course: CourseItem) {
@@ -1976,7 +2268,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     setEditJobAppStatus(ja.status);
     setEditInterviewDate(ja.interviewDate || '');
     setEditInterviewTime(ja.interviewTime || '');
-    setEditInterviewVenue(ja.interviewVenue || 'টিটিসি রামু সম্মেলন কক্ষ');
+    setEditInterviewVenue(ja.interviewVenue || 'ফেঞ্চুগঞ্জ টিটিসি সম্মেলন কক্ষ');
     setEditAdminRemarks(ja.adminRemarks || '');
   }
 
@@ -2200,15 +2492,15 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         sheetType === 'exam'
           ? 'Exam-Attendance'
           : sheetType === 'class15'
-            ? 'Class-Register-15Day'
+            ? `Class-Register-${sheetDateColumns.length}Day`
             : 'Merit-Seat-Plan';
       await exportElementToA4Pdf({
         element: sheetRef.current,
-        filename: `RamuTTC-${fileTag}-${sheetDateLabel}.pdf`,
+        filename: `FenchuganjTTC-${fileTag}-${sheetDateLabel}.pdf`,
         orientation,
         marginMm: 0,
         fitSinglePageIfClose: true,
-        continuationHeader: `টিটিসি রামু — ${fileTag} (${sheetDateLabel})`,
+        continuationHeader: `ফেঞ্চুগঞ্জ টিটিসি — ${fileTag} (${sheetDateLabel})`,
       });
     } catch (err) {
       console.error('Attendance sheet PDF export failed:', err);
@@ -2601,6 +2893,16 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     ? attendanceLogs.filter((l) => l.batchId === sheetSelectedBatchObj.id)
     : [];
 
+  const sheetDateColumns = buildAttendanceDateColumns({
+    mode: sheetDateMode,
+    startDate: sheetStartDate,
+    dayCount: clampAttendanceDayCount(sheetDayCount, 15),
+    skipFriday: sheetSkipFriday,
+    skipSaturday: sheetSkipSaturday,
+    customDates: sheetCustomDates,
+    recordedSessions: sheetBatchSessions,
+  });
+
   // Filtered job applications
   const filteredJobApps = jobApps.filter((ja) => {
     const okStatus = jobAppStatusFilter === 'সব' || ja.status === jobAppStatusFilter;
@@ -2681,15 +2983,41 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
   function exportAttendanceSheetCsv() {
     const dayHeaders =
-      sheetType === 'class15' ? Array.from({ length: 15 }, (_, idx) => `Day ${idx + 1}`) : [];
+      sheetType === 'class15'
+        ? sheetDateColumns.map((col) =>
+            col.isoDate ? `${col.isoDate}${col.subLabel ? ` (${col.subLabel})` : ''}` : col.label
+          )
+        : [];
     const headers =
       sheetType === 'class15'
-        ? ['Sl', 'Roll', 'Name (Bn)', 'Name (En)', 'Mobile', 'Batch', ...dayHeaders, 'Present Days']
+        ? [
+            'Sl',
+            'Roll',
+            'Name (Bn)',
+            'Name (En)',
+            'Mobile',
+            'Batch',
+            ...dayHeaders,
+            'Present Days',
+            ...(sheetShowPercent ? ['Attendance %'] : []),
+            ...(sheetShowSignCol ? ['Signature'] : []),
+          ]
         : ['Sl', 'Roll', 'Name (Bn)', 'Name (En)', 'Father Name', 'Course', 'Shift', 'Mobile', 'Status', 'Signature/Remarks'];
 
     const rows = sheetRows.map((a, idx) => {
       if (sheetType === 'class15') {
-        const presentTotal = sheetBatchSessions.filter((s) => s.presentRefs.includes(a.ref)).length;
+        let presentCount = 0;
+        let recordedColCount = 0;
+        const marks = sheetDateColumns.map((col) => {
+          if (!sheetFillSavedMarks) return '';
+          const session = resolveSessionForColumn(col, sheetBatchSessions, sheetDateMode);
+          if (!session) return '';
+          recordedColCount += 1;
+          const isPresent = session.presentRefs.includes(a.ref);
+          if (isPresent) presentCount += 1;
+          return isPresent ? 'P' : 'A';
+        });
+        const pct = recordedColCount > 0 ? `${Math.round((presentCount / recordedColCount) * 100)}%` : '';
         return [
           idx + 1,
           a.ref,
@@ -2697,8 +3025,10 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           a.nameEn,
           a.mobile,
           a.batch || '',
-          ...Array.from({ length: 15 }, () => ''),
-          presentTotal || '',
+          ...marks,
+          recordedColCount > 0 ? presentCount : '',
+          ...(sheetShowPercent ? [pct] : []),
+          ...(sheetShowSignCol ? [''] : []),
         ];
       }
       return [
@@ -2714,12 +3044,12 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         '',
       ];
     });
-    guardedDownloadCsv(`ramuttc-attendance-sheet-${sheetType}-${todayISO}.csv`, headers, rows);
+    guardedDownloadCsv(`fenchuganjttc-attendance-sheet-${sheetType}-${todayISO}.csv`, headers, rows);
   }
 
   function exportJobAppsCsv() {
     guardedDownloadCsv(
-      `ramuttc-job-applications-${todayISO}.csv`,
+      `fenchuganjttc-job-applications-${todayISO}.csv`,
       [
         'Applicant (En)',
         'Applicant (Bn)',
@@ -2780,6 +3110,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     student_users: 'স্টুডেন্ট অ্যাকাউন্ট ও ইউজার ব্যবস্থাপনা',
     admission_results: 'ভর্তি পরীক্ষার রেজাল্ট ও মেধাতালিকা শীট',
     attendance_sheets: 'অটোমেটিক হাজিরা শীট ও রিপোর্ট',
+    monthly_registers: '৩ মাসের হাজিরা শীট, স্টাফ রেজিস্টার ও প্রিন্ট টুলস',
     bulk_docs: 'বাল্ক ডকুমেন্ট ডাউনলোড ও ব্যাচ প্রিন্ট (A4)',
     results: 'কোর্স মার্ক এন্ট্রি ও রেজাল্ট শীট',
     id_cards: 'প্রশিক্ষণার্থী আইডি কার্ড জেনারেটর',
@@ -2789,6 +3120,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
     internal_mail: 'অভ্যন্তরীণ মেইল ও ইনবক্স',
     sms_payments: 'স্বয়ংক্রিয় SMS ও পেমেন্ট সিমুলেশন',
     finance_advanced: 'আর্থিক বিবরণী, বৃত্তি, রিফান্ড ও রিসিট',
+    receipt_hub: 'রশিদ ও অন্যান্য ডকুমেন্ট জেনারেটর (২৬ ধরন)',
     operations: 'রুটিন, পরীক্ষা, ডুপ্লিকেট সনদ ও মতামত',
     staff_hr: 'স্টাফ হাজিরা ও মাসিক বেতন',
     extended_hub: 'উন্নত হাজিরা, টার্গেটেড নোটিশ, ইভেন্ট, অ্যালামনাই ও ইমেইল',
@@ -2827,6 +3159,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 { id: 'student_users', icon: 'bi-person-lines-fill', label: 'স্টুডেন্ট অ্যাকাউন্ট', count: studentUsersCount },
                 { id: 'admission_results', icon: 'bi-trophy-fill', label: 'ভর্তি পরীক্ষার রেজাল্ট শীট', count: admissionResults.length },
                 { id: 'attendance_sheets', icon: 'bi-file-earmark-check-fill', label: 'হাজিরা শীট জেনারেটর', count: 0 },
+                { id: 'monthly_registers', icon: 'bi-journal-check', label: '৩ মাসের হাজিরা ও রেজিস্টার', count: 0 },
                 { id: 'bulk_docs', icon: 'bi-printer-fill', label: 'বাল্ক প্রিন্ট ও PDF', count: 0 },
                 { id: 'results', icon: 'bi-clipboard2-data-fill', label: 'কোর্স মার্ক ও রেজাল্ট শীট', count: marks.length },
                 { id: 'id_cards', icon: 'bi-person-vcard-fill', label: 'আইডি কার্ড জেনারেটর', count: selectedCount },
@@ -2836,6 +3169,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 { id: 'internal_mail', icon: 'bi-envelope-paper-fill', label: 'অভ্যন্তরীণ মেইল', count: mailUnreadCount },
                 { id: 'sms_payments', icon: 'bi-chat-dots-fill', label: 'SMS ও পেমেন্ট সিমুলেশন', count: smsLogs.length },
                 { id: 'finance_advanced', icon: 'bi-receipt-cutoff', label: 'আয়-ব্যয়, বৃত্তি ও রিসিট', count: 0 },
+                { id: 'receipt_hub', icon: 'bi-receipt', label: 'রশিদ ও ভাউচার জেনারেটর', count: 0 },
                 { id: 'operations', icon: 'bi-calendar2-week-fill', label: 'রুটিন, পরীক্ষা ও মতামত', count: 0 },
                 { id: 'staff_hr', icon: 'bi-person-workspace', label: 'স্টাফ হাজিরা ও বেতন', count: 0 },
                 { id: 'extended_hub', icon: 'bi-calendar2-event-fill', label: 'হাজিরা+, ইভেন্ট ও অ্যালামনাই', count: 0 },
@@ -3186,11 +3520,12 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                 <strong>{bSelected}</strong>/{b.seats}টি আসন · শেষ তারিখ:{' '}
                                 <strong>{b.applicationDeadline}</strong> · আবেদন ফি:{' '}
                                 <strong className="text-[var(--green-900)]">
-                                  {(b.applicationFee ??
-                                    courses.find((c) => c.id === b.courseId)?.admissionFee ??
-                                    500) === 0
-                                    ? 'বিনামূল্যে'
-                                    : `৳${b.applicationFee ?? courses.find((c) => c.id === b.courseId)?.admissionFee ?? 500}`}
+                                  {formatFeeLabelBn(
+                                    resolveEntityFee(
+                                      b,
+                                      courses.find((c) => c.id === b.courseId)
+                                    )
+                                  )}
                                 </strong>
                               </p>
                             </div>
@@ -3286,11 +3621,21 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               {section === 'batches' && !activeBatch && (
                 <div className="grid lg:grid-cols-12 gap-5 items-start">
                   <section className="lg:col-span-5 card-box space-y-3.5">
-                    <div>
-                      <h2 className="card-heading">নতুন ভর্তি ব্যাচ তৈরি করুন</h2>
-                      <p className="card-sub mb-0">
-                        ব্যাচ অনুযায়ী আবেদনের শুরু, শেষ তারিখ (ডেডলাইন) ও পরীক্ষার সূচি নির্ধারণ করুন
-                      </p>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="card-heading">নতুন ভর্তি ব্যাচ তৈরি করুন</h2>
+                        <p className="card-sub mb-0">
+                          ব্যাচ অনুযায়ী আবেদনের শুরু, শেষ তারিখ (ডেডলাইন) ও পরীক্ষার সূচি নির্ধারণ করুন
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setBulkModalKind('batches')}
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--green-700)] bg-[var(--green-50)] text-[var(--green-900)] hover:bg-[var(--green-900)] hover:text-white transition-colors text-xs font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        <i className="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                        <span>বাল্ক ব্যাচ এন্ট্রি</span>
+                      </button>
                     </div>
                     <form onSubmit={(e) => void handleCreateBatch(e)} className="space-y-3">
                       <div>
@@ -3306,13 +3651,16 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                             setBatchCourseId(nextId);
                             const nextCourse = courses.find((c) => c.id === nextId);
                             if (nextCourse) {
-                              setBatchFee(String(nextCourse.admissionFee ?? 500));
+                              if (batchFee.trim() === '' && nextCourse.admissionFee !== undefined) {
+                                setBatchFee(String(nextCourse.admissionFee));
+                              }
+                              setBatchShifts(resolveEntityShifts(undefined, nextCourse));
                             }
                           }}
                         >
                           {courses.map((c) => (
                             <option key={c.id} value={c.id}>
-                              {c.titleBn} (ডিফল্ট ফি: ৳{c.admissionFee ?? 500})
+                              {c.titleBn} (ফি: {formatFeeLabelBn(c.admissionFee ?? 0)})
                             </option>
                           ))}
                         </select>
@@ -3377,52 +3725,35 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           </label>
                           <input
                             id="bSeats"
-                            type="number"
-                            min={1}
-                            max={500}
-                            className="form-control"
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            className="form-control tabular-nums"
                             value={batchSeats}
-                            onChange={(e) => setBatchSeats(e.target.value)}
+                            onChange={(e) => setBatchSeats(sanitizeDigitsInput(e.target.value, 4))}
                           />
                         </div>
                         <div>
                           <label className="form-label" htmlFor="bFee">
-                            আবেদন ফি (৳)
+                            আবেদন ফি (৳) <span className="req">*</span>
                           </label>
                           <input
                             id="bFee"
-                            type="number"
-                            min={0}
-                            max={50000}
+                            type="text"
+                            inputMode="numeric"
+                            required
                             className="form-control tabular-nums"
                             value={batchFee}
-                            onChange={(e) => setBatchFee(e.target.value)}
-                            placeholder="500"
+                            onChange={(e) => setBatchFee(sanitizeDigitsInput(e.target.value, 5))}
+                            placeholder="ফ্রি হলে 0"
                           />
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="font-semibold text-[var(--muted)] mr-0.5">দ্রুত ফি:</span>
-                        {[
-                          { label: '৳০ (বিনামূল্যে)', val: '0' },
-                          { label: '৳৩০০', val: '300' },
-                          { label: '৳৪০০', val: '400' },
-                          { label: '৳৫০০', val: '500' },
-                        ].map((preset) => (
-                          <button
-                            key={preset.val}
-                            type="button"
-                            onClick={() => setBatchFee(preset.val)}
-                            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer tabular-nums whitespace-nowrap ${
-                              batchFee === preset.val
-                                ? 'bg-[var(--green-900)] text-white border-[var(--green-900)]'
-                                : 'bg-white text-[var(--ink)] border-[var(--line)] hover:border-[var(--green-700)]'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        ))}
-                      </div>
+                      <ShiftCountEditor
+                        idPrefix="newBatchShift"
+                        shifts={batchShifts}
+                        onChange={setBatchShifts}
+                      />
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
                           <label className="form-label" htmlFor="bStart">
@@ -3594,17 +3925,24 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               <div>
                                 আবেদন ফি:{' '}
                                 <strong className="text-[var(--green-900)]">
-                                  {(b.applicationFee ??
-                                    courses.find((c) => c.id === b.courseId)?.admissionFee ??
-                                    500) === 0
-                                    ? 'বিনামূল্যে (৳০)'
-                                    : `৳${b.applicationFee ?? courses.find((c) => c.id === b.courseId)?.admissionFee ?? 500}`}
+                                  {formatFeeLabelBn(
+                                    resolveEntityFee(
+                                      b,
+                                      courses.find((c) => c.id === b.courseId)
+                                    )
+                                  )}
                                 </strong>
                               </div>
                               <div>
                                 শেষ তারিখ:{' '}
                                 <strong className={expired ? 'text-[var(--bad)]' : 'text-[var(--ink)]'}>
                                   {b.applicationDeadline}
+                                </strong>
+                              </div>
+                              <div className="col-span-2 sm:col-span-4 text-[11px] pt-1 border-t border-[#eef1ec]">
+                                শিফট ({resolveEntityShifts(b, courses.find((c) => c.id === b.courseId)).length}টি):{' '}
+                                <strong className="text-[var(--ink)]">
+                                  {resolveEntityShifts(b, courses.find((c) => c.id === b.courseId)).join(' · ')}
                                 </strong>
                               </div>
                             </div>
@@ -3620,6 +3958,13 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                 className="px-3.5 py-2 rounded-lg bg-[var(--green-900)] text-white text-xs font-bold border-0 cursor-pointer whitespace-nowrap"
                               >
                                 <i className="bi bi-folder2-open" aria-hidden="true"></i> ব্যাচ বিস্তারিত ও সব ডেটা
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditBatchModal(b)}
+                                className="px-3 py-2 rounded-lg border border-[#c5dfd2] bg-white text-[var(--green-900)] text-xs font-bold cursor-pointer whitespace-nowrap hover:bg-[var(--green-50)]"
+                              >
+                                <i className="bi bi-pencil-square mr-1" aria-hidden="true"></i>এডিট করুন
                               </button>
                               <button
                                 type="button"
@@ -3678,13 +4023,14 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         <p className="text-xs text-[var(--muted)] tabular-nums">
                           {activeBatch.courseName} · {activeBatch.level} · আবেদন ফি:{' '}
                           <strong className="text-[var(--green-900)]">
-                            {(activeBatch.applicationFee ??
-                              courses.find((c) => c.id === activeBatch.courseId)?.admissionFee ??
-                              500) === 0
-                              ? 'বিনামূল্যে (৳০)'
-                              : `৳${activeBatch.applicationFee ?? courses.find((c) => c.id === activeBatch.courseId)?.admissionFee ?? 500}`}
+                            {formatFeeLabelBn(
+                              resolveEntityFee(
+                                activeBatch,
+                                courses.find((c) => c.id === activeBatch.courseId)
+                              )
+                            )}
                           </strong>{' '}
-                          · আবেদন শেষ: {activeBatch.applicationDeadline} · পরীক্ষা: {activeBatch.examDate} (
+                          · শিফট: {resolveEntityShifts(activeBatch, courses.find((c) => c.id === activeBatch.courseId)).length}টি · আবেদন শেষ: {activeBatch.applicationDeadline} · পরীক্ষা: {activeBatch.examDate} (
                           {activeBatch.examTime})
                         </p>
                       </div>
@@ -3744,8 +4090,53 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         className="p-4 rounded-xl border border-[#c5dfd2] bg-[var(--green-50)] space-y-3"
                       >
                         <p className="font-extrabold text-sm text-[var(--green-900)]">
-                          ব্যাচের সময়সীমা, পরীক্ষার তথ্য ও স্ট্যাটাস হালনাগাদ
+                          ব্যাচের নাম, কোড, শিফট, ফি, সময়সীমা ও পরীক্ষার তথ্য সম্পাদনা
                         </p>
+                        <div className="grid sm:grid-cols-3 gap-2.5">
+                          <div>
+                            <label className="form-label" htmlFor="wbTitle">
+                              ব্যাচের নাম / সেশন
+                            </label>
+                            <input
+                              id="wbTitle"
+                              type="text"
+                              required
+                              className="form-control"
+                              value={wbTitle}
+                              onChange={(e) => setWbTitle(e.target.value)}
+                            />
+                          </div>
+                          <div>
+                            <label className="form-label" htmlFor="wbCode">
+                              ব্যাচ কোড
+                            </label>
+                            <input
+                              id="wbCode"
+                              type="text"
+                              required
+                              className="form-control"
+                              value={wbBatchCode}
+                              onChange={(e) => setWbBatchCode(e.target.value.toUpperCase())}
+                            />
+                          </div>
+                          <div>
+                            <label className="form-label" htmlFor="wbCourse">
+                              প্রশিক্ষণ কোর্স / ট্রেড
+                            </label>
+                            <select
+                              id="wbCourse"
+                              className="form-select"
+                              value={wbCourseId}
+                              onChange={(e) => setWbCourseId(e.target.value)}
+                            >
+                              {courses.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.titleBn}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
                         <div className="grid sm:grid-cols-5 gap-2.5">
                           <div>
                             <label className="form-label" htmlFor="wbStart">
@@ -3793,10 +4184,11 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                             </label>
                             <input
                               id="wbSeats"
-                              type="number"
-                              className="form-control"
+                              type="text"
+                              inputMode="numeric"
+                              className="form-control tabular-nums"
                               value={wbSeats}
-                              onChange={(e) => setWbSeats(e.target.value)}
+                              onChange={(e) => setWbSeats(sanitizeDigitsInput(e.target.value, 4))}
                             />
                           </div>
                           <div>
@@ -3805,15 +4197,21 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                             </label>
                             <input
                               id="wbFee"
-                              type="number"
-                              min={0}
-                              max={50000}
+                              type="text"
+                              inputMode="numeric"
+                              required
                               className="form-control tabular-nums"
+                              placeholder="ফ্রি হলে 0"
                               value={wbFee}
-                              onChange={(e) => setWbFee(e.target.value)}
+                              onChange={(e) => setWbFee(sanitizeDigitsInput(e.target.value, 5))}
                             />
                           </div>
                         </div>
+                        <ShiftCountEditor
+                          idPrefix="wbShift"
+                          shifts={wbShifts}
+                          onChange={setWbShifts}
+                        />
                         <div className="grid sm:grid-cols-4 gap-2.5">
                           <div>
                             <label className="form-label" htmlFor="wbLvl">
@@ -4178,6 +4576,18 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           </button>
                           <button
                             type="button"
+                            onClick={() => {
+                              setSheetBatchFilter(activeBatch.id);
+                              setSheetType('class15');
+                              setSection('attendance_sheets');
+                            }}
+                            className="px-3.5 py-2 rounded-lg bg-[var(--amber)] text-[#2a1d00] text-xs font-extrabold border-0 cursor-pointer whitespace-nowrap"
+                          >
+                            <i className="bi bi-printer-fill mr-1" aria-hidden="true"></i>
+                            প্রিন্টযোগ্য হাজিরা শীট
+                          </button>
+                          <button
+                            type="button"
                             disabled={savingAtt}
                             onClick={() => void handleSaveAttendanceSession()}
                             className="px-4 py-2 rounded-lg bg-[var(--green-900)] text-white text-xs font-bold border-0 cursor-pointer"
@@ -4303,7 +4713,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
                       <button
                         type="button"
-                        onClick={() => exportApplicationsCsv(filteredApps, 'ramuttc-admissions')}
+                        onClick={() => exportApplicationsCsv(filteredApps, 'fenchuganjttc-admissions')}
                         className="px-3.5 py-2 rounded-xl border border-[var(--line)] bg-white text-xs font-bold text-[var(--green-900)] hover:bg-[var(--green-50)] cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5"
                       >
                         <i className="bi bi-filetype-csv" aria-hidden="true"></i>
@@ -4573,6 +4983,19 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 />
               )}
 
+              {/* ---------------- 3-MONTH CLASS & STAFF REGISTERS ---------------- */}
+              {section === 'monthly_registers' && (
+                <AdminMonthlyRegistersSection
+                  token={token}
+                  settings={settings}
+                  courses={courses}
+                  batches={batches}
+                  applications={apps}
+                  attendanceLogs={attendanceLogs}
+                  faculty={faculty}
+                />
+              )}
+
               {/* ---------------- AUTOMATIC ATTENDANCE SHEET GENERATOR ---------------- */}
               {section === 'attendance_sheets' && (
                 <div className="space-y-4">
@@ -4625,7 +5048,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           onChange={(e) => setSheetType(e.target.value as SheetTemplateType)}
                         >
                           <option value="exam">ভর্তি পরীক্ষার হাজিরা শীট (ছবিসহ)</option>
-                          <option value="class15">১৫ দিনের ক্লাস হাজিরা রেজিস্টার</option>
+                          <option value="class15">কাস্টম তারিখ ক্লাস হাজিরা রেজিস্টার (প্রিন্টযোগ্য)</option>
                           <option value="merit">নির্বাচিত তালিকা ও আসন বিন্যাস</option>
                         </select>
                       </div>
@@ -4726,6 +5149,247 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         />
                       </div>
                     </div>
+                    {sheetType === 'class15' && (
+                      <div className="p-3.5 rounded-xl border border-[#c5dfd2] bg-[#f4faf7] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-extrabold text-[var(--green-900)]">
+                              <i className="bi bi-calendar3 mr-1" aria-hidden="true"></i>
+                              কাস্টম তারিখ কলাম সেটআপ (মোট {sheetDateColumns.length}টি তারিখ কলাম)
+                            </p>
+                            <p className="text-[11px] text-[var(--muted)]">
+                              পুরো ব্যাচের জন্য তারিখ রেঞ্জ, নির্দিষ্ট দিন বা সংরক্ষিত ক্লাস সেশন অনুযায়ী কলাম তৈরি করুন
+                            </p>
+                          </div>
+                          <div className="inline-flex flex-wrap bg-white border border-[#d5e7de] p-0.5 rounded-lg gap-0.5">
+                            {(
+                              [
+                                ['range', 'তারিখ রেঞ্জ'],
+                                ['custom', 'নিজে তারিখ দিন'],
+                                ['sessions', `সংরক্ষিত (${sheetBatchSessions.length})`],
+                                ['numbered', 'নম্বর (১..N)'],
+                              ] as const
+                            ).map(([mKey, mLabel]) => (
+                              <button
+                                key={mKey}
+                                type="button"
+                                onClick={() => setSheetDateMode(mKey)}
+                                className={`px-2.5 py-1 rounded-md text-[11px] font-bold border-0 cursor-pointer whitespace-nowrap ${
+                                  sheetDateMode === mKey
+                                    ? 'bg-[var(--green-900)] text-white'
+                                    : 'bg-transparent text-[var(--ink)]'
+                                }`}
+                              >
+                                {mLabel}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {(sheetDateMode === 'range' || sheetDateMode === 'numbered') && (
+                          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-end">
+                            {sheetDateMode === 'range' && (
+                              <div>
+                                <label className="form-label" htmlFor="shStartDate">
+                                  শুরুর তারিখ
+                                </label>
+                                <input
+                                  id="shStartDate"
+                                  type="date"
+                                  className="form-control py-1.5 min-h-0 text-xs"
+                                  value={sheetStartDate}
+                                  onChange={(e) => setSheetStartDate(e.target.value)}
+                                />
+                              </div>
+                            )}
+                            <div>
+                              <label className="form-label" htmlFor="shDayCount">
+                                মোট কলাম / দিন (১–৩১)
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  id="shDayCount"
+                                  type="text"
+                                  inputMode="numeric"
+                                  className="form-control py-1.5 min-h-0 text-xs tabular-nums"
+                                  value={sheetDayCount}
+                                  onChange={(e) => setSheetDayCount(sanitizeDigitsInput(e.target.value, 2))}
+                                />
+                                {[7, 15, 20, 30].map((preset) => (
+                                  <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() => setSheetDayCount(String(preset))}
+                                    className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold cursor-pointer tabular-nums shrink-0 ${
+                                      clampAttendanceDayCount(sheetDayCount, 15) === preset
+                                        ? 'border-[var(--green-900)] bg-[var(--green-900)] text-white'
+                                        : 'border-[var(--line)] bg-white text-[var(--ink)]'
+                                    }`}
+                                  >
+                                    {preset}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            {sheetDateMode === 'range' && (
+                              <div className="flex flex-wrap items-center gap-3 pb-1.5 sm:col-span-2">
+                                <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={sheetSkipFriday}
+                                    onChange={(e) => setSheetSkipFriday(e.target.checked)}
+                                  />
+                                  <span>শুক্রবার বাদ</span>
+                                </label>
+                                <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={sheetSkipSaturday}
+                                    onChange={(e) => setSheetSkipSaturday(e.target.checked)}
+                                  />
+                                  <span>শনিবার বাদ</span>
+                                </label>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {sheetDateMode === 'custom' && (
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-end gap-2">
+                              <div>
+                                <label className="form-label" htmlFor="shCustomPick">
+                                  তারিখ নির্বাচন করুন
+                                </label>
+                                <input
+                                  id="shCustomPick"
+                                  type="date"
+                                  className="form-control py-1.5 min-h-0 text-xs"
+                                  value={sheetCustomDateDraft}
+                                  onChange={(e) => setSheetCustomDateDraft(e.target.value)}
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!sheetCustomDateDraft) return;
+                                  setSheetCustomDates((prev) =>
+                                    prev.includes(sheetCustomDateDraft)
+                                      ? prev
+                                      : [...prev, sheetCustomDateDraft].slice(0, 31)
+                                  );
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-[var(--green-900)] text-white text-xs font-bold border-0 cursor-pointer"
+                              >
+                                + তারিখ যোগ
+                              </button>
+                              <div className="flex-1 min-w-[200px]">
+                                <label className="form-label" htmlFor="shCustomPaste">
+                                  বা একাধিক তারিখ/লেবেল পেস্ট করুন (কমা বা নতুন লাইনে)
+                                </label>
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    id="shCustomPaste"
+                                    type="text"
+                                    className="form-control py-1.5 min-h-0 text-xs"
+                                    placeholder="2026-12-01, 2026-12-03, পরীক্ষা-১"
+                                    value={sheetCustomDatesPaste}
+                                    onChange={(e) => setSheetCustomDatesPaste(e.target.value)}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const parts = sheetCustomDatesPaste
+                                        .split(/[,\n;]+/g)
+                                        .map((s) => s.trim())
+                                        .filter(Boolean);
+                                      if (parts.length === 0) return;
+                                      setSheetCustomDates((prev) =>
+                                        Array.from(new Set([...prev, ...parts])).slice(0, 31)
+                                      );
+                                      setSheetCustomDatesPaste('');
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg border border-[var(--green-700)] bg-white text-[var(--green-900)] text-xs font-bold cursor-pointer whitespace-nowrap"
+                                  >
+                                    তালিকায় নিন
+                                  </button>
+                                </div>
+                              </div>
+                              {sheetCustomDates.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setSheetCustomDates([])}
+                                  className="px-2.5 py-1.5 rounded-lg border border-[#f4c3bd] bg-[var(--bad-bg)] text-[var(--bad)] text-xs font-bold cursor-pointer"
+                                >
+                                  সব মুছুন
+                                </button>
+                              )}
+                            </div>
+
+                            {sheetCustomDates.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {sheetCustomDates.map((dt) => (
+                                  <span
+                                    key={dt}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#c5dfd2] text-[11px] font-bold text-[var(--green-900)] tabular-nums"
+                                  >
+                                    {dt}
+                                    <button
+                                      type="button"
+                                      aria-label={`${dt} বাদ দিন`}
+                                      onClick={() =>
+                                        setSheetCustomDates((prev) => prev.filter((item) => item !== dt))
+                                      }
+                                      className="bg-transparent border-0 text-[var(--bad)] cursor-pointer p-0 leading-none"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-[var(--muted)]">
+                                এখনো কোনো কাস্টম তারিখ যোগ করা হয়নি — উপরের ডেট পিকার বা পেস্ট বক্স থেকে তারিখ যুক্ত করুন।
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {sheetDateMode === 'sessions' && sheetBatchSessions.length === 0 && (
+                          <p className="text-[11px] font-semibold text-amber-800">
+                            এই ব্যাচে এখনো কোনো সংরক্ষিত দৈনিক হাজিরা সেশন নেই। ব্যাচ সিলেক্ট করুন অথবা &ldquo;তারিখ রেঞ্জ&rdquo; মোড ব্যবহার করুন।
+                          </p>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-[#d8eae1]">
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sheetFillSavedMarks}
+                              onChange={(e) => setSheetFillSavedMarks(e.target.checked)}
+                            />
+                            <span>সংরক্ষিত হাজিরা (P/A) পূরণ করুন (বন্ধ রাখলে খালি প্রিন্ট ফর্ম হবে)</span>
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sheetShowPercent}
+                              onChange={(e) => setSheetShowPercent(e.target.checked)}
+                            />
+                            <span>শতকরা (%) কলাম</span>
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={sheetShowSignCol}
+                              onChange={(e) => setSheetShowSignCol(e.target.checked)}
+                            />
+                            <span>স্বাক্ষর কলাম</span>
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[11px] text-[var(--muted)]">
                         ডিফল্ট টেমপ্লেট সেটিংস পরিবর্তন করতে &ldquo;লোগো ও সেটিংস&rdquo; মেনুতে যান।
@@ -4773,7 +5437,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                               (sheetType === 'exam'
                                 ? 'ভর্তি পরীক্ষার উপস্থিতি ও স্বাক্ষর শীট (EXAM ATTENDANCE SHEET)'
                                 : sheetType === 'class15'
-                                  ? 'দৈনিক প্রশিক্ষণ ক্লাস হাজিরা রেজিস্টার (১৫ দিন)'
+                                  ? `দৈনিক প্রশিক্ষণ ক্লাস হাজিরা রেজিস্টার (${sheetDateColumns.length} দিন)`
                                   : 'মনোনীত প্রশিক্ষণার্থী ও আসন বিন্যাস তালিকা')}
                           </div>
                         </div>
@@ -4854,60 +5518,119 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                           </tbody>
                         </table>
                       ) : sheetType === 'class15' ? (
-                        <table className="sheet-table sheet-table-compact">
-                          <colgroup>
-                            {SHEET_COLGROUPS.class15.map((col) => (
-                              <col key={col.key} style={{ width: `${col.widthPct}%` }} />
-                            ))}
-                          </colgroup>
-                          <thead>
-                            <tr>
-                              <th>ক্রম</th>
-                              <th>রোল নং</th>
-                              <th>প্রশিক্ষণার্থীর নাম</th>
-                              <th>মোবাইল</th>
-                              {Array.from({ length: 15 }, (_, idx) => (
-                                <th key={idx} className="att-day-col tabular-nums">
-                                  {idx + 1}
-                                </th>
-                              ))}
-                              <th>মোট</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {sheetRows.map((r, i) => {
-                              const presentCount = sheetBatchSessions.filter((s) =>
-                                s.presentRefs.includes(r.ref)
-                              ).length;
-                              return (
-                                <tr key={r.ref}>
-                                  <td className="text-center tabular-nums">{i + 1}</td>
-                                  <td className="text-center font-extrabold tabular-nums">{r.ref}</td>
-                                  <td>
-                                    <div className="font-bold">{r.nameBn}</div>
-                                  </td>
-                                  <td className="text-center tabular-nums">{r.mobile}</td>
-                                  {Array.from({ length: 15 }, (_, dIdx) => {
-                                    const session = sheetBatchSessions[dIdx];
-                                    const mark = session
-                                      ? session.presentRefs.includes(r.ref)
-                                        ? 'P'
-                                        : 'A'
-                                      : '';
-                                    return (
-                                      <td key={dIdx} className="att-day-col font-bold">
-                                        {mark}
+                        sheetDateColumns.length === 0 ? (
+                          <div className="text-center py-10 text-xs text-[var(--muted)] border border-dashed border-[var(--line)] rounded-lg">
+                            কমপক্ষে ১টি তারিখ কলাম নির্বাচন করুন।
+                          </div>
+                        ) : (
+                          <table className="sheet-table sheet-table-compact">
+                            <colgroup>
+                              <col style={{ width: '3.5%' }} />
+                              <col style={{ width: '8.5%' }} />
+                              <col style={{ width: sheetDateColumns.length > 20 ? '13%' : '16%' }} />
+                              <col style={{ width: '9.5%' }} />
+                              {(() => {
+                                const trailingPct =
+                                  4.5 + (sheetShowPercent ? 4.5 : 0) + (sheetShowSignCol ? 7 : 0);
+                                const fixedPct =
+                                  3.5 + 8.5 + (sheetDateColumns.length > 20 ? 13 : 16) + 9.5 + trailingPct;
+                                const perDayPct = Math.max(
+                                  1.6,
+                                  (100 - fixedPct) / Math.max(1, sheetDateColumns.length)
+                                );
+                                return sheetDateColumns.map((col) => (
+                                  <col key={col.key} style={{ width: `${perDayPct.toFixed(2)}%` }} />
+                                ));
+                              })()}
+                              <col style={{ width: '4.5%' }} />
+                              {sheetShowPercent && <col style={{ width: '4.5%' }} />}
+                              {sheetShowSignCol && <col style={{ width: '7%' }} />}
+                            </colgroup>
+                            <thead>
+                              <tr>
+                                <th>ক্রম</th>
+                                <th>রোল নং</th>
+                                <th>প্রশিক্ষণার্থীর নাম</th>
+                                <th>মোবাইল</th>
+                                {sheetDateColumns.map((col) => (
+                                  <th
+                                    key={col.key}
+                                    className="att-day-col tabular-nums"
+                                    style={{
+                                      fontSize: sheetDateColumns.length > 20 ? '7.5px' : '8.5px',
+                                      lineHeight: 1.15,
+                                    }}
+                                  >
+                                    <div>{col.label}</div>
+                                    {col.subLabel && (
+                                      <div className="font-normal opacity-80">{col.subLabel}</div>
+                                    )}
+                                  </th>
+                                ))}
+                                <th>মোট</th>
+                                {sheetShowPercent && <th>%</th>}
+                                {sheetShowSignCol && <th>স্বাক্ষর</th>}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {sheetRows.map((r, i) => {
+                                let presentCount = 0;
+                                let recordedCols = 0;
+                                const cells = sheetDateColumns.map((col) => {
+                                  if (!sheetFillSavedMarks) return { key: col.key, mark: '' };
+                                  const session = resolveSessionForColumn(
+                                    col,
+                                    sheetBatchSessions,
+                                    sheetDateMode
+                                  );
+                                  if (!session) return { key: col.key, mark: '' };
+                                  recordedCols += 1;
+                                  const isPresent = session.presentRefs.includes(r.ref);
+                                  if (isPresent) presentCount += 1;
+                                  return { key: col.key, mark: isPresent ? 'P' : 'A' };
+                                });
+                                const pctLabel =
+                                  recordedCols > 0
+                                    ? `${Math.round((presentCount / recordedCols) * 100)}%`
+                                    : '';
+                                return (
+                                  <tr key={r.ref}>
+                                    <td className="text-center tabular-nums">{i + 1}</td>
+                                    <td className="text-center font-extrabold tabular-nums">{r.ref}</td>
+                                    <td>
+                                      <div className="font-bold">{r.nameBn}</div>
+                                    </td>
+                                    <td className="text-center tabular-nums">{r.mobile}</td>
+                                    {cells.map((cell) => (
+                                      <td
+                                        key={cell.key}
+                                        className={`att-day-col font-bold ${
+                                          cell.mark === 'P'
+                                            ? 'text-[#146542]'
+                                            : cell.mark === 'A'
+                                              ? 'text-[#b42318]'
+                                              : ''
+                                        }`}
+                                        style={{
+                                          fontSize: sheetDateColumns.length > 20 ? '8px' : '9px',
+                                        }}
+                                      >
+                                        {cell.mark}
                                       </td>
-                                    );
-                                  })}
-                                  <td className="text-center font-bold tabular-nums">
-                                    {sheetBatchSessions.length > 0 ? presentCount : ''}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                                    ))}
+                                    <td className="text-center font-bold tabular-nums">
+                                      {recordedCols > 0 ? presentCount : ''}
+                                    </td>
+                                    {sheetShowPercent && (
+                                      <td className="text-center font-bold tabular-nums">{pctLabel}</td>
+                                    )}
+                                    {sheetShowSignCol && <td></td>}
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        )
                       ) : (
                         <table className="sheet-table">
                           <colgroup>
@@ -5016,11 +5739,37 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               {section === 'courses_notices' && (
                 <div className="grid lg:grid-cols-2 gap-5 items-start">
                   <section className="card-box space-y-4">
-                    <div>
-                      <h2 className="card-heading">নতুন প্রশিক্ষণ কোর্স / ট্রেড যোগ ও পরিচালনা</h2>
-                      <p className="card-sub mb-0">
-                        নতুন ট্রেড যোগ করলে স্বয়ংক্রিয়ভাবে ভর্তি ফর্ম, ব্যাচ ও মূল পোর্টালে যুক্ত হবে
-                      </p>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="card-heading">নতুন প্রশিক্ষণ কোর্স / ট্রেড যোগ ও পরিচালনা</h2>
+                        <p className="card-sub mb-0">
+                          নতুন ট্রেড যোগ করলে স্বয়ংক্রিয়ভাবে ভর্তি ফর্ম, ব্যাচ ও মূল পোর্টালে যুক্ত হবে
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBulkModalInitialMode('json');
+                            setBulkModalKind('courses');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--amber)] bg-[#fff8e6] text-[#5c3d00] hover:bg-[var(--amber)] transition-colors text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <i className="bi bi-filetype-json" aria-hidden="true"></i>
+                          <span>CSV / JSON ইম্পোর্ট</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBulkModalInitialMode('table');
+                            setBulkModalKind('courses');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--green-700)] bg-[var(--green-50)] text-[var(--green-900)] hover:bg-[var(--green-900)] hover:text-white transition-colors text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          <i className="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                          <span>বাল্ক কোর্স এন্ট্রি</span>
+                        </button>
+                      </div>
                     </div>
 
                     <form onSubmit={(e) => void handleAddCourse(e)} className="space-y-3">
@@ -5135,18 +5884,41 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                         </div>
                       </div>
 
-                      <div>
-                        <label className="form-label" htmlFor="cVenue">
-                          পরীক্ষার ভেন্যু / ল্যাব
-                        </label>
-                        <input
-                          id="cVenue"
-                          type="text"
-                          className="form-control"
-                          value={courseVenue}
-                          onChange={(e) => setCourseVenue(e.target.value)}
-                        />
+                      <div className="grid sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="form-label" htmlFor="cFee">
+                            আবেদন ফি (৳) <span className="req">*</span>
+                          </label>
+                          <input
+                            id="cFee"
+                            type="text"
+                            inputMode="numeric"
+                            required
+                            placeholder="ফ্রি হলে 0"
+                            className="form-control tabular-nums"
+                            value={courseAdmissionFee}
+                            onChange={(e) => setCourseAdmissionFee(sanitizeDigitsInput(e.target.value, 5))}
+                          />
+                        </div>
+                        <div>
+                          <label className="form-label" htmlFor="cVenue">
+                            পরীক্ষার ভেন্যু / ল্যাব
+                          </label>
+                          <input
+                            id="cVenue"
+                            type="text"
+                            className="form-control"
+                            value={courseVenue}
+                            onChange={(e) => setCourseVenue(e.target.value)}
+                          />
+                        </div>
                       </div>
+
+                      <ShiftCountEditor
+                        idPrefix="newCourseShift"
+                        shifts={courseShifts}
+                        onChange={setCourseShifts}
+                      />
 
                       <div>
                         <label className="form-label" htmlFor="cDesc">
@@ -5293,9 +6065,19 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                   </section>
 
                   <section className="card-box space-y-4">
-                    <div>
-                      <h2 className="card-heading">জরুরি নোটিশ ও নির্দেশনা</h2>
-                      <p className="card-sub mb-0">হোম পোর্টালে প্রদর্শিত নোটিশ পরিচালনা করুন</p>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h2 className="card-heading">জরুরি নোটিশ ও নির্দেশনা</h2>
+                        <p className="card-sub mb-0">হোম পোর্টালে প্রদর্শিত নোটিশ পরিচালনা করুন</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setBulkModalKind('notices')}
+                        className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--green-700)] bg-[var(--green-50)] text-[var(--green-900)] hover:bg-[var(--green-900)] hover:text-white transition-colors text-xs font-bold cursor-pointer whitespace-nowrap"
+                      >
+                        <i className="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                        <span>বাল্ক নোটিশ এন্ট্রি</span>
+                      </button>
                     </div>
 
                     <form onSubmit={(e) => void handleAddNotice(e)} className="space-y-3">
@@ -6141,9 +6923,34 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                 />
               )}
 
+              {/* ---------------- RECEIPT & VOUCHER GENERATOR HUB ---------------- */}
+              {section === 'receipt_hub' && (
+                <AdminReceiptGeneratorSection
+                  token={token}
+                  settings={settings}
+                  batches={batches}
+                  applications={apps}
+                  onSettingsUpdated={(updated) => {
+                    setSettingsForm({ ...DEFAULT_SITE_SETTINGS, ...updated });
+                    window.dispatchEvent(new CustomEvent(SETTINGS_UPDATED_EVENT, { detail: updated }));
+                    if (firebase.user && firebase.isAdmin) {
+                      void syncSiteSettingsToCloud(updated, firebase.user.uid)
+                        .then(() => autoSync.markSettingsSynced(updated))
+                        .catch(() => {});
+                    }
+                  }}
+                />
+              )}
+
               {/* ---------------- OPERATIONS: ROUTINES, EXAMS, CERT REQUESTS & FEEDBACK ---------------- */}
               {section === 'operations' && (
-                <AdminOperationsSection token={token} courses={courses} faculty={faculty} />
+                <AdminOperationsSection
+                  token={token}
+                  courses={courses}
+                  batches={batches}
+                  faculty={faculty}
+                  onRefreshBatches={() => loadDashboard(token)}
+                />
               )}
 
               {/* ---------------- STAFF HR: ATTENDANCE & SALARIES ---------------- */}
@@ -6413,7 +7220,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
                                   className="w-4 h-4 object-contain shrink-0"
                                 />
                                 <span className="text-xs font-semibold text-[var(--ink)] truncate">
-                                  {settingsForm.portalShortName || 'টিটিসি রামু পোর্টাল'}
+                                  {settingsForm.portalShortName || 'ফেঞ্চুগঞ্জ টিটিসি পোর্টাল'}
                                 </span>
                                 <i
                                   className="bi bi-x text-xs text-[var(--muted)] ml-auto shrink-0"
@@ -6839,6 +7646,277 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
         </main>
       </div>
 
+      {/* Bulk Entry Modal */}
+      {bulkModalKind && token && (
+        <AdminBulkEntryModal
+          key={`${bulkModalKind}-${bulkModalInitialMode}`}
+          open
+          kind={bulkModalKind}
+          initialMode={bulkModalInitialMode}
+          token={token}
+          courses={courses}
+          onClose={() => {
+            setBulkModalKind(null);
+            setBulkModalInitialMode('table');
+          }}
+          onSuccess={() => loadDashboard(token)}
+        />
+      )}
+
+      {/* Edit Batch Modal */}
+      {editingBatch && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 no-print"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={(e) => void handleSaveEditedBatch(e)}
+            className="bg-white border border-[var(--line)] rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-3.5"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
+              <div>
+                <h3 className="text-base font-extrabold text-[var(--ink)]">
+                  ব্যাচ সম্পাদনা ({editingBatch.batchCode})
+                </h3>
+                <p className="text-xs text-[var(--muted)]">
+                  ব্যাচের নাম, কোর্স, আসন, আবেদন ফি ও শিফট সংখ্যা আপনার প্রয়োজনমতো পরিবর্তন করুন
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="বন্ধ করুন"
+                onClick={() => setEditingBatch(null)}
+                className="w-8 h-8 rounded-lg border border-[var(--line)] bg-white cursor-pointer"
+              >
+                <i className="bi bi-x-lg" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-2.5">
+              <div className="sm:col-span-2">
+                <label className="form-label" htmlFor="ebTitle">
+                  ব্যাচের নাম / সেশন <span className="req">*</span>
+                </label>
+                <input
+                  id="ebTitle"
+                  type="text"
+                  required
+                  className="form-control"
+                  value={ebTitle}
+                  onChange={(e) => setEbTitle(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebCode">
+                  ব্যাচ কোড <span className="req">*</span>
+                </label>
+                <input
+                  id="ebCode"
+                  type="text"
+                  required
+                  className="form-control"
+                  value={ebCode}
+                  onChange={(e) => setEbCode(e.target.value.toUpperCase())}
+                />
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="form-label" htmlFor="ebCourse">
+                  প্রশিক্ষণ কোর্স / ট্রেড
+                </label>
+                <select
+                  id="ebCourse"
+                  className="form-select"
+                  value={ebCourseId}
+                  onChange={(e) => setEbCourseId(e.target.value)}
+                >
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.titleBn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebStatus">
+                  ব্যাচের অবস্থা
+                </label>
+                <select
+                  id="ebStatus"
+                  className="form-select"
+                  value={ebStatus}
+                  onChange={(e) => setEbStatus(e.target.value as BatchStatus)}
+                >
+                  <option value="ভর্তি খোলা">ভর্তি খোলা</option>
+                  <option value="চলমান">চলমান</option>
+                  <option value="ভর্তি বন্ধ">ভর্তি বন্ধ</option>
+                  <option value="সমাপ্ত">সমাপ্ত</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label className="form-label" htmlFor="ebLevel">
+                  লেভেল
+                </label>
+                <input
+                  id="ebLevel"
+                  type="text"
+                  className="form-control"
+                  value={ebLevel}
+                  onChange={(e) => setEbLevel(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebCycle">
+                  সাইকেল নং
+                </label>
+                <input
+                  id="ebCycle"
+                  type="text"
+                  className="form-control"
+                  value={ebCycleNo}
+                  onChange={(e) => setEbCycleNo(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebSeats">
+                  আসন সংখ্যা <span className="req">*</span>
+                </label>
+                <input
+                  id="ebSeats"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  className="form-control tabular-nums"
+                  value={ebSeats}
+                  onChange={(e) => setEbSeats(sanitizeDigitsInput(e.target.value, 4))}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebFee">
+                  আবেদন ফি (৳) <span className="req">*</span>
+                </label>
+                <input
+                  id="ebFee"
+                  type="text"
+                  inputMode="numeric"
+                  required
+                  placeholder="ফ্রি হলে 0"
+                  className="form-control tabular-nums"
+                  value={ebFee}
+                  onChange={(e) => setEbFee(sanitizeDigitsInput(e.target.value, 5))}
+                />
+              </div>
+            </div>
+
+            <ShiftCountEditor
+              idPrefix="editBatchShift"
+              shifts={ebShifts}
+              onChange={setEbShifts}
+            />
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="form-label" htmlFor="ebStart">
+                  আবেদন শুরু
+                </label>
+                <input
+                  id="ebStart"
+                  type="date"
+                  required
+                  className="form-control"
+                  value={ebStart}
+                  onChange={(e) => setEbStart(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebDead">
+                  আবেদনের শেষ তারিখ <span className="req">*</span>
+                </label>
+                <input
+                  id="ebDead"
+                  type="date"
+                  required
+                  className="form-control"
+                  value={ebDeadline}
+                  onChange={(e) => setEbDeadline(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="form-label" htmlFor="ebExDate">
+                  পরীক্ষার তারিখ
+                </label>
+                <input
+                  id="ebExDate"
+                  type="text"
+                  className="form-control"
+                  value={ebExamDate}
+                  onChange={(e) => setEbExamDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ebExTime">
+                  পরীক্ষার সময়
+                </label>
+                <input
+                  id="ebExTime"
+                  type="text"
+                  className="form-control"
+                  value={ebExamTime}
+                  onChange={(e) => setEbExamTime(e.target.value)}
+                />
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <label className="form-label" htmlFor="ebVenue">
+                  পরীক্ষার স্থান
+                </label>
+                <input
+                  id="ebVenue"
+                  type="text"
+                  className="form-control"
+                  value={ebExamVenue}
+                  onChange={(e) => setEbExamVenue(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--green-900)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={ebSyncApps}
+                onChange={(e) => setEbSyncApps(e.target.checked)}
+              />
+              <span>এই ব্যাচের সকল আবেদনকারীর তথ্যে/প্রবেশপত্রে পরিবর্তনগুলো সিঙ্ক করুন</span>
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
+              <button
+                type="button"
+                onClick={() => setEditingBatch(null)}
+                className="px-4 py-2 rounded-lg border border-[var(--line)] bg-white text-xs font-bold cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                disabled={savingBatchEdit}
+                className="px-5 py-2 rounded-lg bg-[var(--green-900)] text-white text-xs font-bold border-0 cursor-pointer disabled:opacity-60"
+              >
+                {savingBatchEdit ? 'সংরক্ষণ হচ্ছে...' : 'পরিবর্তন সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Edit Course / Trade Modal */}
       {editingCourse && (
         <div
@@ -6980,18 +8058,46 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
               </div>
             </div>
 
-            <div>
-              <label className="form-label" htmlFor="ecVenue">
-                পরীক্ষার ভেন্যু / ল্যাব
-              </label>
-              <input
-                id="ecVenue"
-                type="text"
-                className="form-control"
-                value={editingCourse.examVenue || ''}
-                onChange={(e) => setEditingCourse({ ...editingCourse, examVenue: e.target.value })}
-              />
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="form-label" htmlFor="ecFee">
+                  আবেদন ফি (৳)
+                </label>
+                <input
+                  id="ecFee"
+                  type="text"
+                  inputMode="numeric"
+                  className="form-control tabular-nums"
+                  placeholder="ফ্রি হলে 0"
+                  value={editingCourse.admissionFee ?? 0}
+                  onChange={(e) => {
+                    const cleaned = sanitizeDigitsInput(e.target.value, 5);
+                    setEditingCourse({
+                      ...editingCourse,
+                      admissionFee: cleaned === '' ? 0 : Number(cleaned),
+                    });
+                  }}
+                />
+              </div>
+              <div>
+                <label className="form-label" htmlFor="ecVenue">
+                  পরীক্ষার ভেন্যু / ল্যাব
+                </label>
+                <input
+                  id="ecVenue"
+                  type="text"
+                  className="form-control"
+                  value={editingCourse.examVenue || ''}
+                  onChange={(e) => setEditingCourse({ ...editingCourse, examVenue: e.target.value })}
+                />
+              </div>
             </div>
+
+            <ShiftCountEditor
+              idPrefix="editCourseShift"
+              shifts={editingCourse.shifts || [...DEFAULT_FALLBACK_SHIFTS]}
+              onChange={(nextShifts) => setEditingCourse({ ...editingCourse, shifts: nextShifts })}
+            />
 
             <div>
               <label className="form-label" htmlFor="ecDesc">

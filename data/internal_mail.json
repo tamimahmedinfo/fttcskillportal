@@ -9,7 +9,7 @@
       "id": "admin:super_admin",
       "kind": "admin",
       "displayName": "প্রধান অ্যাডমিন (সিস্টেম নোটিশ)",
-      "internalAddress": "admin@ramuttc.internal",
+      "internalAddress": "admin@fenchuganjttc.internal",
       "roleLabelBn": "প্রধান অ্যাডমিন"
     },
     "recipients": [
@@ -17,7 +17,7 @@
         "id": "admin:super_admin",
         "kind": "admin",
         "displayName": "প্রধান অ্যাডমিন (অফিস)",
-        "internalAddress": "admin@ramuttc.internal",
+        "internalAddress": "admin@fenchuganjttc.internal",
         "roleLabelBn": "প্রধান অ্যাডমিন"
       }
     ],
@@ -51,7 +51,7 @@
       "id": "admin:super_admin",
       "kind": "admin",
       "displayName": "প্রধান অ্যাডমিন",
-      "internalAddress": "admin@ramuttc.internal",
+      "internalAddress": "admin@fenchuganjttc.internal",
       "roleLabelBn": "প্রধান অ্যাডমিন"
     },
     "recipients": [
@@ -59,7 +59,7 @@
         "id": "staff:usr-1797707797050",
         "kind": "trainer",
         "displayName": "প্রকৌশলী মোঃ কামরুজ্জামান",
-        "internalAddress": "trainer45@trainer.ramuttc.internal",
+        "internalAddress": "trainer45@trainer.fenchuganjttc.internal",
         "roleLabelBn": "অধ্যক্ষ (প্রশিক্ষক)"
       }
     ],
@@ -87,14 +87,14 @@
   {
     "id": "mail-seed-welcome-1",
     "threadId": "thread-seed-welcome-1",
-    "subject": "টিটিসি রামু অভ্যন্তরীণ মেইল সিস্টেমে স্বাগতম",
-    "body": "আসসালামু আলাইকুম,\n\nপোর্টালের নিজস্ব অভ্যন্তরীণ ই-মেইল ও মেসেজিং সিস্টেম চালু করা হয়েছে। কোনো পেইড থার্ড-পার্টি সেবা ছাড়াই অ্যাডমিন, স্টাফ, প্রশিক্ষক এবং শিক্ষার্থীরা এখান থেকে সরাসরি পরস্পরের সাথে নিরাপদ বার্তা ও ফাইল আদান-প্রদান করতে পারবেন।\n\n• ইনবক্স, প্রেরিত, খসড়া, তারকাচিহ্নিত, আর্কাইভ ও ট্র্যাশ ফোল্ডার সুবিধা রয়েছে।\n• অ্যাডমিন ও প্রশিক্ষকরা অনুমোদিত কোর্স/ব্যাচের শিক্ষার্থীদের একসাথে নোটিশ পাঠাতে পারবেন।\n• প্রতিটি বার্তার পঠন/মুছে ফেলার অবস্থা ব্যবহারকারীভেদে সম্পূর্ণ আলাদাভাবে সংরক্ষিত থাকে।\n\nশুভেচ্ছান্তে,\nপ্রশাসন বিভাগ, কারিগরি প্রশিক্ষণ কেন্দ্র (টিটিসি), রামু।",
+    "subject": "ফেঞ্চুগঞ্জ টিটিসি অভ্যন্তরীণ মেইল সিস্টেমে স্বাগতম",
+    "body": "আসসালামু আলাইকুম,\n\nপোর্টালের নিজস্ব অভ্যন্তরীণ ই-মেইল ও মেসেজিং সিস্টেম চালু করা হয়েছে। কোনো পেইড থার্ড-পার্টি সেবা ছাড়াই অ্যাডমিন, স্টাফ, প্রশিক্ষক এবং শিক্ষার্থীরা এখান থেকে সরাসরি পরস্পরের সাথে নিরাপদ বার্তা ও ফাইল আদান-প্রদান করতে পারবেন।\n\n• ইনবক্স, প্রেরিত, খসড়া, তারকাচিহ্নিত, আর্কাইভ ও ট্র্যাশ ফোল্ডার সুবিধা রয়েছে।\n• অ্যাডমিন ও প্রশিক্ষকরা অনুমোদিত কোর্স/ব্যাচের শিক্ষার্থীদের একসাথে নোটিশ পাঠাতে পারবেন।\n• প্রতিটি বার্তার পঠন/মুছে ফেলার অবস্থা ব্যবহারকারীভেদে সম্পূর্ণ আলাদাভাবে সংরক্ষিত থাকে।\n\nশুভেচ্ছান্তে,\nপ্রশাসন বিভাগ, ফেঞ্চুগঞ্জ কারিগরি প্রশিক্ষণ কেন্দ্র।",
     "label": "অফিশিয়াল নোটিশ",
     "sender": {
       "id": "admin:super_admin",
       "kind": "admin",
       "displayName": "প্রধান অ্যাডমিন (অফিস)",
-      "internalAddress": "admin@ramuttc.internal",
+      "internalAddress": "admin@fenchuganjttc.internal",
       "roleLabelBn": "প্রধান অ্যাডমিন"
     },
     "recipients": [
@@ -102,14 +102,14 @@
         "id": "staff:usr-1797707797050",
         "kind": "trainer",
         "displayName": "প্রকৌশলী মোঃ কামরুজ্জামান",
-        "internalAddress": "trainer45@trainer.ramuttc.internal",
+        "internalAddress": "trainer45@trainer.fenchuganjttc.internal",
         "roleLabelBn": "প্রশিক্ষক"
       },
       {
         "id": "staff:usr-1797775573032",
         "kind": "trainer",
         "displayName": "মিনহাজুর রহমান ইরফান",
-        "internalAddress": "trainer45@trainer.ramuttc.internal",
+        "internalAddress": "trainer45@trainer.fenchuganjttc.internal",
         "roleLabelBn": "প্রশিক্ষক"
       }
     ],

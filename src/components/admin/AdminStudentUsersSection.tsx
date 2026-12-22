@@ -325,7 +325,7 @@ export function AdminStudentUsersSection({
 
   function handleExportCsv() {
     onDownloadCsv(
-      `ramuttc-student-accounts-${new Date().toISOString().slice(0, 10)}.csv`,
+      `fenchuganjttc-student-accounts-${new Date().toISOString().slice(0, 10)}.csv`,
       [
         'ID',
         'নাম (বাংলা)',

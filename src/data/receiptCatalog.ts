@@ -1,0 +1,297 @@
+export type ReceiptCategoryGroup =
+  | 'ভর্তি ও একাডেমিক'
+  | 'পরীক্ষা ও সনদ'
+  | 'ল্যাব ও উপকরণ'
+  | 'হোস্টেল ও অন্যান্য'
+  | 'পিকনিক ও আনুষাঙ্গিক';
+
+export interface ReceiptTypePreset {
+  id: string;
+  code: string;
+  titleBn: string;
+  titleEn: string;
+  group: ReceiptCategoryGroup;
+  icon: string;
+  defaultAmount: number;
+  defaultRemark: string;
+}
+
+export const RECEIPT_CATEGORY_GROUPS: ReceiptCategoryGroup[] = [
+  'ভর্তি ও একাডেমিক',
+  'পরীক্ষা ও সনদ',
+  'ল্যাব ও উপকরণ',
+  'হোস্টেল ও অন্যান্য',
+  'পিকনিক ও আনুষাঙ্গিক',
+];
+
+export const RECEIPT_TYPE_CATALOG: ReceiptTypePreset[] = [
+  // ---- 1. ভর্তি ও একাডেমিক ----
+  {
+    id: 'admission_fee',
+    code: 'ADM',
+    titleBn: 'ভর্তি ফি রশিদ',
+    titleEn: 'Admission Fee Receipt',
+    group: 'ভর্তি ও একাডেমিক',
+    icon: 'bi-door-open-fill',
+    defaultAmount: 1000,
+    defaultRemark: 'নতুন কোর্সে ভর্তি ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'form_sale',
+    code: 'FRM',
+    titleBn: 'আবেদন ফরম বিক্রয় রশিদ',
+    titleEn: 'Application Form Receipt',
+    group: 'ভর্তি ও একাডেমিক',
+    icon: 'bi-file-earmark-plus-fill',
+    defaultAmount: 100,
+    defaultRemark: 'ভর্তি আবেদন ফরম বিক্রয় বাবদ গৃহীত।',
+  },
+  {
+    id: 'registration_fee',
+    code: 'REG',
+    titleBn: 'রেজিস্ট্রেশন ফি রশিদ',
+    titleEn: 'Registration Fee Receipt',
+    group: 'ভর্তি ও একাডেমিক',
+    icon: 'bi-person-check-fill',
+    defaultAmount: 500,
+    defaultRemark: 'বোর্ড/BMET নিবন্ধন ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'session_fee',
+    code: 'SES',
+    titleBn: 'সেশন ফি রশিদ',
+    titleEn: 'Session Fee Receipt',
+    group: 'ভর্তি ও একাডেমিক',
+    icon: 'bi-calendar2-check-fill',
+    defaultAmount: 600,
+    defaultRemark: 'চলতি সেশন ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'monthly_tuition',
+    code: 'TUI',
+    titleBn: 'মাসিক বেতন রশিদ',
+    titleEn: 'Monthly Tuition Fee Receipt',
+    group: 'ভর্তি ও একাডেমিক',
+    icon: 'bi-wallet2',
+    defaultAmount: 500,
+    defaultRemark: 'মাসিক প্রশিক্ষণ বেতন বাবদ গৃহীত।',
+  },
+  {
+    id: 'readmission_fee',
+    code: 'RAD',
+    titleBn: 'পুনঃভর্তি ফি রশিদ',
+    titleEn: 'Re-admission Fee Receipt',
+    group: 'ভর্তি ও একাডেমিক',
+    icon: 'bi-arrow-repeat',
+    defaultAmount: 500,
+    defaultRemark: 'পুনঃভর্তি ফি বাবদ গৃহীত।',
+  },
+
+  // ---- 2. পরীক্ষা ও সনদ ----
+  {
+    id: 'exam_fee',
+    code: 'EXM',
+    titleBn: 'পরীক্ষা ফি রশিদ',
+    titleEn: 'Examination Fee Receipt',
+    group: 'পরীক্ষা ও সনদ',
+    icon: 'bi-pencil-square',
+    defaultAmount: 400,
+    defaultRemark: 'চূড়ান্ত/মডেল লিখিত পরীক্ষা ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'practical_exam_fee',
+    code: 'PRC',
+    titleBn: 'ব্যবহারিক পরীক্ষার ফি রশিদ',
+    titleEn: 'Practical Exam Fee Receipt',
+    group: 'পরীক্ষা ও সনদ',
+    icon: 'bi-tools',
+    defaultAmount: 350,
+    defaultRemark: 'ব্যবহারিক ও দক্ষতা মূল্যায়ন পরীক্ষা ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'certificate_fee',
+    code: 'CRT',
+    titleBn: 'সার্টিফিকেট ফি রশিদ',
+    titleEn: 'Certificate Fee Receipt',
+    group: 'পরীক্ষা ও সনদ',
+    icon: 'bi-award-fill',
+    defaultAmount: 300,
+    defaultRemark: 'মূল প্রশিক্ষণ সনদপত্র ইস্যু ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'marksheet_fee',
+    code: 'MKS',
+    titleBn: 'মার্কশিট ফি রশিদ',
+    titleEn: 'Marksheet Fee Receipt',
+    group: 'পরীক্ষা ও সনদ',
+    icon: 'bi-clipboard2-data-fill',
+    defaultAmount: 200,
+    defaultRemark: 'একাডেমিক মার্কশিট/ট্রান্সক্রিপ্ট ফি বাবদ গৃহীত।',
+  },
+
+  // ---- 3. ল্যাব ও উপকরণ ----
+  {
+    id: 'id_card_fee',
+    code: 'IDC',
+    titleBn: 'আইডি কার্ড ফি রশিদ',
+    titleEn: 'ID Card Fee Receipt',
+    group: 'ল্যাব ও উপকরণ',
+    icon: 'bi-person-vcard-fill',
+    defaultAmount: 150,
+    defaultRemark: 'প্রশিক্ষণার্থী পরিচয়পত্র (ID Card) ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'library_fee',
+    code: 'LIB',
+    titleBn: 'লাইব্রেরি ফি রশিদ',
+    titleEn: 'Library Fee Receipt',
+    group: 'ল্যাব ও উপকরণ',
+    icon: 'bi-book-half',
+    defaultAmount: 200,
+    defaultRemark: 'পাঠাগার ও রেফারেন্স বই ব্যবহার ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'laboratory_fee',
+    code: 'LAB',
+    titleBn: 'ল্যাবরেটরি ফি রশিদ',
+    titleEn: 'Laboratory Fee Receipt',
+    group: 'ল্যাব ও উপকরণ',
+    icon: 'bi-pc-display-horizontal',
+    defaultAmount: 400,
+    defaultRemark: 'কম্পিউটার/ইলেকট্রিক্যাল ল্যাব ও ওয়ার্কশপ ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'security_deposit',
+    code: 'SEC',
+    titleBn: 'জামানত রশিদ',
+    titleEn: 'Security Deposit Receipt',
+    group: 'ল্যাব ও উপকরণ',
+    icon: 'bi-shield-check',
+    defaultAmount: 1000,
+    defaultRemark: 'ফেরতযোগ্য নিরাপত্তা জামানত (কোর্স সমাপনান্তে প্রাপ্য)।',
+  },
+  {
+    id: 'uniform_fee',
+    code: 'UNI',
+    titleBn: 'ইউনিফর্ম ফি রশিদ',
+    titleEn: 'Uniform Fee Receipt',
+    group: 'ল্যাব ও উপকরণ',
+    icon: 'bi-person-standing',
+    defaultAmount: 850,
+    defaultRemark: 'ওয়ার্কশপ অ্যাপ্রোন/ইউনিফর্ম সরবরাহ বাবদ গৃহীত।',
+  },
+  {
+    id: 'training_materials',
+    code: 'MAT',
+    titleBn: 'প্রশিক্ষণ উপকরণ ফি রশিদ',
+    titleEn: 'Training Materials Fee Receipt',
+    group: 'ল্যাব ও উপকরণ',
+    icon: 'bi-box-seam-fill',
+    defaultAmount: 500,
+    defaultRemark: 'সিলেবাস, মডিউল বই ও ব্যবহারিক কাঁচামাল ফি বাবদ গৃহীত।',
+  },
+
+  // ---- 4. হোস্টেল ও অন্যান্য ----
+  {
+    id: 'hostel_fee',
+    code: 'HST',
+    titleBn: 'হল/হোস্টেল ফি রশিদ',
+    titleEn: 'Hostel Fee Receipt',
+    group: 'হোস্টেল ও অন্যান্য',
+    icon: 'bi-building-fill',
+    defaultAmount: 1200,
+    defaultRemark: 'প্রশিক্ষণার্থী হোস্টেল/আবাসন সিট ভাড়া বাবদ গৃহীত।',
+  },
+  {
+    id: 'misc_fee',
+    code: 'MSC',
+    titleBn: 'অন্যান্য ফি রশিদ',
+    titleEn: 'Miscellaneous Fee Receipt',
+    group: 'হোস্টেল ও অন্যান্য',
+    icon: 'bi-receipt-cutoff',
+    defaultAmount: 200,
+    defaultRemark: 'বিবিধ অফিসিয়াল ফি বাবদ গৃহীত।',
+  },
+
+  // ---- 5. পিকনিক ও আনুষাঙ্গিক ----
+  {
+    id: 'picnic_tour',
+    code: 'PIC',
+    titleBn: 'পিকনিক / শিক্ষা সফর ফি রশিদ',
+    titleEn: 'Picnic & Study Tour Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-bus-front-fill',
+    defaultAmount: 800,
+    defaultRemark: 'বার্ষিক পিকনিক ও শিক্ষা সফর চাঁদা বাবদ গৃহীত।',
+  },
+  {
+    id: 'farewell_reunion',
+    code: 'FWR',
+    titleBn: 'বিদায় / পুনর্মিলনী ও সংবর্ধনা রশিদ',
+    titleEn: 'Farewell & Reunion Fee Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-stars',
+    defaultAmount: 500,
+    defaultRemark: 'ব্যাচ বিদায় ও নবীনবরণ অনুষ্ঠান চাঁদা বাবদ গৃহীত।',
+  },
+  {
+    id: 'sports_cultural',
+    code: 'SPT',
+    titleBn: 'ক্রীড়া ও সাংস্কৃতিক অনুষ্ঠান ফি রশিদ',
+    titleEn: 'Sports & Cultural Fee Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-trophy-fill',
+    defaultAmount: 250,
+    defaultRemark: 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা চাঁদা বাবদ গৃহীত।',
+  },
+  {
+    id: 'late_fine',
+    code: 'FIN',
+    titleBn: 'জরিমানা / বিলম্ব ফি রশিদ',
+    titleEn: 'Fine / Late Fee Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-exclamation-diamond-fill',
+    defaultAmount: 100,
+    defaultRemark: 'বিলম্ব ফি / অনুপস্থিতি জরিমানা বাবদ গৃহীত।',
+  },
+  {
+    id: 'duplicate_cert',
+    code: 'DUP',
+    titleBn: 'সনদ সংশোধন / ডুপ্লিকেট সনদ রশিদ',
+    titleEn: 'Duplicate / Correction Cert Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-files',
+    defaultAmount: 500,
+    defaultRemark: 'ডুপ্লিকেট সনদপত্র/তথ্য সংশোধন ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'testimonial_tc',
+    code: 'TCR',
+    titleBn: 'প্রত্যয়নপত্র / ছাড়পত্র (TC) ফি রশিদ',
+    titleEn: 'Testimonial / TC Fee Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-file-earmark-check-fill',
+    defaultAmount: 150,
+    defaultRemark: 'প্রত্যয়নপত্র / ছাড়পত্র ইস্যু ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'transport_fee',
+    code: 'TRN',
+    titleBn: 'পরিবহন / যাতায়াত ফি রশিদ',
+    titleEn: 'Transport Fee Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-truck-front-fill',
+    defaultAmount: 300,
+    defaultRemark: 'মাসিক পরিবহন/যাতায়াত ফি বাবদ গৃহীত।',
+  },
+  {
+    id: 'donation_fund',
+    code: 'DON',
+    titleBn: 'উন্নয়ন অনুদান / স্পন্সরশিপ রশিদ',
+    titleEn: 'Development & Donation Receipt',
+    group: 'পিকনিক ও আনুষাঙ্গিক',
+    icon: 'bi-heart-fill',
+    defaultAmount: 1000,
+    defaultRemark: 'প্রতিষ্ঠানের উন্নয়ন ও কল্যাণ তহবিলে অনুদান বাবদ গৃহীত।',
+  },
+];

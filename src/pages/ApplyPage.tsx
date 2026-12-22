@@ -11,6 +11,12 @@ import { useSiteSettings } from '../hooks/useSiteSettings';
 import { useStudentSession } from '../hooks/useStudentSession';
 import { auth } from '../lib/firebase';
 import { saveCloudApplication } from '../services/firebaseBackend';
+import { sanitizeDigitsInput, sanitizePhoneInput } from '../utils/bengaliText';
+import {
+  formatFeeLabelBn,
+  resolveEntityFee,
+  resolveEntityShifts,
+} from '../utils/batchConfig';
 import {
   BD_DIVISIONS,
   getDistrictEn,
@@ -484,6 +490,17 @@ export function ApplyPage({
     courseBatches.find((b) => b.id === batchId) ||
     courseBatches.find((b) => b.status === 'ভর্তি খোলা') ||
     courseBatches[0];
+  const availableShifts = resolveEntityShifts(selectedBatch, activeCourse);
+
+  useEffect(() => {
+    if (availableShifts.length === 1 && shift !== availableShifts[0]) {
+      setShift(availableShifts[0]);
+      return;
+    }
+    if (shift && !availableShifts.includes(shift)) {
+      setShift('');
+    }
+  }, [availableShifts.join('|'), shift]);
 
   const todayISO = getTodayDateISO();
   const batchExpired = Boolean(
@@ -816,10 +833,7 @@ export function ApplyPage({
         Swal.close();
         setSubmittedRef(result.refNo);
         setSubmittedFee(
-          result.suggestedFee ??
-            selectedBatch?.applicationFee ??
-            activeCourse?.admissionFee ??
-            500
+          result.suggestedFee ?? resolveEntityFee(selectedBatch, activeCourse)
         );
         setSubmittedSmsList(result.autoSms ? [result.autoSms] : []);
         setSubmittedPayment(null);
@@ -1012,7 +1026,7 @@ export function ApplyPage({
                         onChange={(e) => setBatchId(e.target.value)}
                       >
                         {courseBatches.map((b) => {
-                          const bFee = b.applicationFee ?? activeCourse?.admissionFee ?? 500;
+                          const bFee = resolveEntityFee(b, activeCourse);
                           return (
                             <option key={b.id} value={b.id}>
                               {b.title} (শেষ তারিখ: {b.applicationDeadline} ·{' '}
@@ -1042,11 +1056,9 @@ export function ApplyPage({
                         <p className="text-[var(--muted)] tabular-nums">
                           আবেদনের সময়: {selectedBatch.applicationStart} থেকে{' '}
                           <strong className="text-[var(--ink)]">{selectedBatch.applicationDeadline}</strong> · মোট আসন:{' '}
-                          {selectedBatch.seats}টি · আবেদন ফি:{' '}
+                          {selectedBatch.seats}টি · শিফট: {availableShifts.length}টি · আবেদন ফি:{' '}
                           <strong className="text-[var(--green-900)]">
-                            {(selectedBatch.applicationFee ?? activeCourse?.admissionFee ?? 500) === 0
-                              ? 'বিনামূল্যে (সরকারি/বৃত্তি)'
-                              : `৳${selectedBatch.applicationFee ?? activeCourse?.admissionFee ?? 500}`}
+                            {formatFeeLabelBn(resolveEntityFee(selectedBatch, activeCourse))}
                           </strong>
                         </p>
                         <p className="text-[var(--muted)] tabular-nums">
@@ -1156,7 +1168,7 @@ export function ApplyPage({
                       maxLength={17}
                       required
                       value={nid}
-                      onChange={(e) => setNid(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setNid(sanitizeDigitsInput(e.target.value, 17))}
                     />
                   </div>
                   <div>
@@ -1327,12 +1339,12 @@ export function ApplyPage({
                       className="form-control"
                       id="mobile"
                       placeholder="01XXXXXXXXX"
-                      maxLength={11}
-                      inputMode="numeric"
+                      maxLength={16}
+                      inputMode="tel"
                       autoComplete="tel"
                       required
                       value={mobile}
-                      onChange={(e) => setMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setMobile(sanitizePhoneInput(e.target.value))}
                     />
                     <p className="hint">এই নম্বর দিয়েই পরে আবেদনপত্র ডাউনলোড করতে হবে।</p>
                   </div>
@@ -1345,11 +1357,11 @@ export function ApplyPage({
                       className="form-control"
                       id="guardianMobile"
                       placeholder="01XXXXXXXXX"
-                      maxLength={11}
-                      inputMode="numeric"
+                      maxLength={16}
+                      inputMode="tel"
                       required
                       value={guardianMobile}
-                      onChange={(e) => setGuardianMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                      onChange={(e) => setGuardianMobile(sanitizePhoneInput(e.target.value))}
                     />
                   </div>
                   <div className="full">
@@ -1788,8 +1800,11 @@ export function ApplyPage({
                       onChange={(e) => setShift(e.target.value)}
                     >
                       <option value="">নির্বাচন করুন</option>
-                      <option value="সকাল শিফট">সকাল শিফট (৯টা থেকে ১টা)</option>
-                      <option value="বিকাল শিফট">বিকাল শিফট (২টা থেকে ৬টা)</option>
+                      {availableShifts.map((shiftOption) => (
+                        <option key={shiftOption} value={shiftOption}>
+                          {shiftOption}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>

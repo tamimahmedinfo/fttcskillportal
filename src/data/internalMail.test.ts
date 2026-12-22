@@ -14,7 +14,7 @@ const ADMIN: MailParticipant = {
   id: 'admin:super_admin',
   kind: 'admin',
   displayName: 'প্রধান অ্যাডমিন',
-  internalAddress: 'admin@ramuttc.internal',
+  internalAddress: 'admin@fenchuganjttc.internal',
   roleLabelBn: 'প্রধান অ্যাডমিন',
 };
 
@@ -22,7 +22,7 @@ const TRAINER: MailParticipant = {
   id: 'staff:usr-1',
   kind: 'trainer',
   displayName: 'তানভীর আহমেদ',
-  internalAddress: 'tanvir@trainer.ramuttc.internal',
+  internalAddress: 'tanvir@trainer.fenchuganjttc.internal',
   roleLabelBn: 'প্রশিক্ষক',
 };
 
@@ -30,15 +30,15 @@ const STUDENT: MailParticipant = {
   id: 'student:01711111111',
   kind: 'student',
   displayName: 'মোঃ করিম',
-  internalAddress: 'elw-101@student.ramuttc.internal',
+  internalAddress: 'elw-101@student.fenchuganjttc.internal',
   roleLabelBn: 'প্রশিক্ষণার্থী',
 };
 
 test('buildInternalAddress formats clean role-scoped internal addresses', () => {
-  assert.equal(buildInternalAddress('admin', 'admin'), 'admin@ramuttc.internal');
-  assert.equal(buildInternalAddress('trainer', 'Tanvir Ahmed'), 'tanvir-ahmed@trainer.ramuttc.internal');
-  assert.equal(buildInternalAddress('staff', 'acc_01'), 'acc_01@staff.ramuttc.internal');
-  assert.equal(buildInternalAddress('student', 'DBP-101'), 'dbp-101@student.ramuttc.internal');
+  assert.equal(buildInternalAddress('admin', 'admin'), 'admin@fenchuganjttc.internal');
+  assert.equal(buildInternalAddress('trainer', 'Tanvir Ahmed'), 'tanvir-ahmed@trainer.fenchuganjttc.internal');
+  assert.equal(buildInternalAddress('staff', 'acc_01'), 'acc_01@staff.fenchuganjttc.internal');
+  assert.equal(buildInternalAddress('student', 'DBP-101'), 'dbp-101@student.fenchuganjttc.internal');
 });
 
 test('sanitizeMailAttachment accepts safe PDF/PNG and blocks SVG/HTML/oversized payloads', () => {

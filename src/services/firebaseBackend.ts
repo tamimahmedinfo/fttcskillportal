@@ -9,6 +9,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
   type DocumentData,
@@ -164,6 +165,9 @@ function serializeBatch(item: AdmissionBatch): Record<string, unknown> {
     seats: safeNum(item.seats, 0, 5000, 30),
     applicationFee:
       item.applicationFee !== undefined ? safeNum(item.applicationFee, 0, 100000, 0) : undefined,
+    shifts: Array.isArray(item.shifts)
+      ? item.shifts.slice(0, 10).map((s) => truncStr(s, 100)).filter(Boolean)
+      : undefined,
     applicationStart: truncStr(item.applicationStart, 40) || undefined,
     applicationDeadline: truncStr(item.applicationDeadline, 40) || undefined,
     examDate: truncStr(item.examDate, 40) || undefined,
@@ -532,7 +536,15 @@ export async function fetchCloudCollectionCounts(
   await Promise.all(
     targets.map(async (colName) => {
       try {
-        const snap = await getCountFromServer(collection(db, colName));
+        let countTarget = collection(db, colName);
+        if (!isAdmin) {
+          if (colName === 'faculty') {
+            countTarget = query(countTarget, where('showOnPublic', '==', true)) as unknown as typeof countTarget;
+          } else if (colName === 'exams' || colName === 'results') {
+            countTarget = query(countTarget, where('published', '==', true)) as unknown as typeof countTarget;
+          }
+        }
+        const snap = await getCountFromServer(countTarget);
         counts[colName] = snap.data().count;
       } catch {
         counts[colName] = -1;
@@ -729,19 +741,34 @@ export async function addCloudAdmin(input: {
   addedBy: string;
 }): Promise<void> {
   const safeUid = toSafeDocId(input.uid, 'uid');
+  const adminRef = doc(db, 'admins', safeUid);
   try {
-    await setDoc(
-      doc(db, 'admins', safeUid),
-      cleanUndefined({
-        uid: safeUid,
-        email: truncStr(input.email, 160) || undefined,
-        displayName: truncStr(input.displayName, 120) || undefined,
-        role: input.role,
-        addedBy: truncStr(input.addedBy, 128),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      })
-    );
+    const existingSnap = await getDoc(adminRef);
+    if (existingSnap.exists()) {
+      await updateDoc(
+        adminRef,
+        cleanUndefined({
+          email: truncStr(input.email, 160) || undefined,
+          displayName: truncStr(input.displayName, 120) || undefined,
+          role: input.role,
+          addedBy: truncStr(input.addedBy, 128),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    } else {
+      await setDoc(
+        adminRef,
+        cleanUndefined({
+          uid: safeUid,
+          email: truncStr(input.email, 160) || undefined,
+          displayName: truncStr(input.displayName, 120) || undefined,
+          role: input.role,
+          addedBy: truncStr(input.addedBy, 128),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `admins/${safeUid}`);
   }
@@ -1135,24 +1162,40 @@ export async function applyCloudDiffBatch(
   ];
   if (ops.length === 0) return 0;
 
+  const byCollection = new Map<
+    CloudCollectionKey,
+    Array<
+      | { kind: 'set'; collectionName: CloudCollectionKey; docId: string; data: Record<string, unknown> }
+      | { kind: 'delete'; collectionName: CloudCollectionKey; docId: string }
+    >
+  >();
+  for (const op of ops) {
+    const bucket = byCollection.get(op.collectionName) || [];
+    bucket.push(op);
+    byCollection.set(op.collectionName, bucket);
+  }
+
   const CHUNK_SIZE = 250;
   let total = 0;
-  for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
-    const chunk = ops.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
-    for (const op of chunk) {
-      const ref = doc(db, op.collectionName, op.docId);
-      if (op.kind === 'set') {
-        batch.set(ref, op.data);
-      } else {
-        batch.delete(ref);
+  for (const [colName, colOps] of byCollection.entries()) {
+    for (let i = 0; i < colOps.length; i += CHUNK_SIZE) {
+      const chunk = colOps.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const op of chunk) {
+        const ref = doc(db, op.collectionName, op.docId);
+        if (op.kind === 'set') {
+          batch.set(ref, op.data);
+        } else {
+          batch.delete(ref);
+        }
       }
-    }
-    try {
-      await batch.commit();
-      total += chunk.length;
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, chunk[0]?.collectionName || 'auto-sync');
+      try {
+        await batch.commit();
+        total += chunk.length;
+      } catch (error) {
+        const targetPath = chunk.length === 1 ? `${colName}/${chunk[0].docId}` : colName;
+        handleFirestoreError(error, OperationType.WRITE, targetPath);
+      }
     }
   }
   return total;

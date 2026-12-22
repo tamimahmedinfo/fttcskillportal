@@ -1,4 +1,4 @@
-# Security Specification — Ramu TTC Firebase Backend
+# Security Specification — Fenchuganj TTC Firebase Backend
 
 ## Data Invariants
 1. **Default Deny**: All unmatched Firestore paths are denied read and write by default.

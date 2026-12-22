@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { sanitizePhoneInput } from '../../utils/bengaliText';
 import Swal from 'sweetalert2';
 import {
   BulkSelectBar,
   confirmAndRunBulkDelete,
   useBulkSelection,
 } from './BulkSelectBar';
+import { AdminPresetQaSection } from './AdminPresetQaSection';
 import type {
   FacultyMember,
   SupportTicket,
@@ -43,6 +45,7 @@ export function AdminTicketsSection({
   onRefresh,
   onDownloadCsv,
 }: AdminTicketsSectionProps) {
+  const [activeTab, setActiveTab] = useState<'tickets' | 'presets'>('tickets');
   const [statusFilter, setStatusFilter] = useState<'সব' | TicketStatus>('সব');
   const [priorityFilter, setPriorityFilter] = useState<'সব' | TicketPriority>('সব');
   const [categoryFilter, setCategoryFilter] = useState('সব');
@@ -219,6 +222,38 @@ export function AdminTicketsSection({
 
   return (
     <div className="space-y-5">
+      {/* Top Section Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 bg-[#eef1ec] p-1 rounded-xl w-fit border border-[var(--line)]">
+        <button
+          type="button"
+          onClick={() => setActiveTab('tickets')}
+          className={`px-4 py-2 rounded-lg text-xs font-extrabold border-0 cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition-colors ${
+            activeTab === 'tickets'
+              ? 'bg-white text-[var(--green-900)] shadow-sm'
+              : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+          }`}
+        >
+          <i className="bi bi-ticket-detailed-fill" aria-hidden="true"></i>
+          <span>সাপোর্ট টিকেট ({tickets.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('presets')}
+          className={`px-4 py-2 rounded-lg text-xs font-extrabold border-0 cursor-pointer whitespace-nowrap flex items-center gap-1.5 transition-colors ${
+            activeTab === 'presets'
+              ? 'bg-white text-[var(--green-900)] shadow-sm'
+              : 'bg-transparent text-[var(--muted)] hover:text-[var(--ink)]'
+          }`}
+        >
+          <i className="bi bi-question-circle-fill" aria-hidden="true"></i>
+          <span>প্রিসেট প্রশ্নোত্তর (সহায়তা)</span>
+        </button>
+      </div>
+
+      {activeTab === 'presets' ? (
+        <AdminPresetQaSection token={token} />
+      ) : (
+        <>
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[var(--line)] rounded-[var(--r)] p-4">
@@ -268,7 +303,7 @@ export function AdminTicketsSection({
               type="button"
               onClick={() =>
                 onDownloadCsv(
-                  'ramuttc-support-tickets.csv',
+                  'fenchuganjttc-support-tickets.csv',
                   [
                     'Ticket No',
                     'Name',
@@ -633,11 +668,12 @@ export function AdminTicketsSection({
                 <input
                   id="ntMobile"
                   type="tel"
-                  maxLength={11}
+                  inputMode="tel"
+                  maxLength={16}
                   placeholder="01XXXXXXXXX"
                   className="form-control"
                   value={newMobile}
-                  onChange={(e) => setNewMobile(e.target.value.replace(/[^0-9]/g, ''))}
+                  onChange={(e) => setNewMobile(sanitizePhoneInput(e.target.value))}
                 />
               </div>
             </div>
@@ -736,6 +772,8 @@ export function AdminTicketsSection({
             </div>
           </form>
         </div>
+      )}
+        </>
       )}
     </div>
   );

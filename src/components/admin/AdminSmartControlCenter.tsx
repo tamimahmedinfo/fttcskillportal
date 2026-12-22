@@ -38,7 +38,7 @@ interface AdminTodoItem {
   createdAt: string;
 }
 
-const TODO_STORAGE_KEY = 'ttc_ramu_admin_todos_v1';
+const TODO_STORAGE_KEY = 'ttc_fenchuganj_admin_todos_v1';
 
 function sanitizeCsvCell(raw: unknown): string {
   const s = String(raw ?? '').replace(/\r?\n/g, ' ').trim();
@@ -371,7 +371,7 @@ export function AdminSmartControlCenter({
       return;
     }
     downloadSafeCsv(
-      `TTC_Ramu_Admissions_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Fenchuganj_TTC_Admissions_${new Date().toISOString().slice(0, 10)}.csv`,
       [
         'রোল/রেফ',
         'নাম (বাংলা)',
@@ -414,7 +414,7 @@ export function AdminSmartControlCenter({
       return;
     }
     downloadSafeCsv(
-      `TTC_Ramu_Selected_Trainees_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Fenchuganj_TTC_Selected_Trainees_${new Date().toISOString().slice(0, 10)}.csv`,
       ['রোল', 'নাম (বাংলা)', 'পিতার নাম', 'কোর্স', 'ব্যাচ', 'মোবাইল', 'প্রশিক্ষণ অবস্থা', 'কর্মস্থল'],
       filtered.map((a) => [
         a.ref,
@@ -435,7 +435,7 @@ export function AdminSmartControlCenter({
       return;
     }
     downloadSafeCsv(
-      `TTC_Ramu_Job_Applications_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Fenchuganj_TTC_Job_Applications_${new Date().toISOString().slice(0, 10)}.csv`,
       ['আবেদন আইডি', 'পদবী', 'প্রতিষ্ঠান', 'প্রার্থীর নাম', 'টিটিসি রোল', 'মোবাইল', 'ট্রেড', 'অবস্থা', 'তারিখ'],
       jobApplications.map((j) => [
         j.id,
@@ -457,7 +457,7 @@ export function AdminSmartControlCenter({
       return;
     }
     downloadSafeCsv(
-      `TTC_Ramu_Payments_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Fenchuganj_TTC_Payments_${new Date().toISOString().slice(0, 10)}.csv`,
       ['TrxID', 'রোল', 'প্রার্থীর নাম', 'কোর্স', 'মোবাইল', 'মাধ্যম', 'টাকার পরিমাণ', 'অবস্থা', 'রিকনসাইল', 'তারিখ'],
       payments.map((p) => [
         p.trxId,
@@ -480,7 +480,7 @@ export function AdminSmartControlCenter({
       return;
     }
     downloadSafeCsv(
-      `TTC_Ramu_Faculty_Staff_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Fenchuganj_TTC_Faculty_Staff_${new Date().toISOString().slice(0, 10)}.csv`,
       ['আইডি', 'নাম (বাংলা)', 'পদবী', 'বিভাগ', 'যোগ্যতা', 'মোবাইল', 'ইমেইল', 'অবস্থা'],
       faculty.map((f) => [
         f.employeeId || f.id,
@@ -501,7 +501,7 @@ export function AdminSmartControlCenter({
       return;
     }
     downloadSafeCsv(
-      `TTC_Ramu_Support_Tickets_${new Date().toISOString().slice(0, 10)}.csv`,
+      `Fenchuganj_TTC_Support_Tickets_${new Date().toISOString().slice(0, 10)}.csv`,
       ['টিকেট নং', 'নাম', 'মোবাইল', 'রোল', 'ক্যাটাগরি', 'বিষয়', 'অগ্রাধিকার', 'অবস্থা', 'তারিখ'],
       tickets.map((t) => [
         t.ticketNo,
@@ -523,7 +523,7 @@ export function AdminSmartControlCenter({
     try {
       await exportElementToA4Pdf({
         element: seatSheetRef.current,
-        filename: `TTC_Ramu_Exam_Seat_Plan_${new Date().toISOString().slice(0, 10)}.pdf`,
+        filename: `Fenchuganj_TTC_Exam_Seat_Plan_${new Date().toISOString().slice(0, 10)}.pdf`,
         orientation: 'portrait',
         marginMm: 8,
       });

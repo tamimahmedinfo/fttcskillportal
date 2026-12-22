@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import Swal from 'sweetalert2';
-import { numberToBengaliWords, numberToEnglishWords } from '../data/moneyReceipt';
 import type {
   MoneyReceiptLineItem,
   MoneyReceiptRecord,
   PaymentRecord,
+  ReceiptDesignConfig,
   ReceiptTemplateStyle,
   SiteSettings,
 } from '../types';
 import { exportElementToA4Pdf } from '../utils/pdfExport';
+import {
+  RECEIPT_DESIGN_UPDATED_EVENT,
+  RECEIPT_TEMPLATE_LIST,
+  loadReceiptDesign,
+} from '../utils/receiptDesign';
+import { ReceiptSlipCanvas } from './receipt/ReceiptSlipCanvas';
 
 interface MoneyReceiptModalProps {
   payment?: PaymentRecord;
@@ -18,12 +24,8 @@ interface MoneyReceiptModalProps {
   onClose: () => void;
 }
 
-const TEMPLATE_OPTIONS: Array<{ id: ReceiptTemplateStyle; label: string; icon: string }> = [
-  { id: 'classic', label: 'অফিশিয়াল একক', icon: 'bi-file-earmark-text' },
-  { id: 'dual_copy', label: 'দ্বৈত কপি (অফিস+শিক্ষার্থী)', icon: 'bi-files' },
-  { id: 'thermal', label: 'থার্মাল POS', icon: 'bi-receipt' },
-  { id: 'minimal', label: 'মিনিমাল কালো-সাদা', icon: 'bi-printer' },
-];
+const TEMPLATE_OPTIONS: Array<{ id: ReceiptTemplateStyle; label: string; icon: string }> =
+  RECEIPT_TEMPLATE_LIST.map((t) => ({ id: t.id, label: t.label, icon: t.icon }));
 
 interface NormalizedReceiptView {
   receiptNo: string;
@@ -57,8 +59,27 @@ export function MoneyReceiptModal({
 }: MoneyReceiptModalProps) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const [template, setTemplate] = useState<ReceiptTemplateStyle>('classic');
+  const [design, setDesign] = useState<ReceiptDesignConfig>(() => loadReceiptDesign(settings));
+  const [template, setTemplate] = useState<ReceiptTemplateStyle>(() => loadReceiptDesign(settings).defaultTemplate);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+
+  useEffect(() => {
+    const next = loadReceiptDesign(settings);
+    setDesign(next);
+    setTemplate(next.defaultTemplate);
+  }, [settings.receiptDesign]);
+
+  useEffect(() => {
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<ReceiptDesignConfig>).detail;
+      if (detail) {
+        setDesign(detail);
+        setTemplate(detail.defaultTemplate);
+      }
+    };
+    window.addEventListener(RECEIPT_DESIGN_UPDATED_EVENT, handler);
+    return () => window.removeEventListener(RECEIPT_DESIGN_UPDATED_EVENT, handler);
+  }, []);
 
   const view = useMemo<NormalizedReceiptView | null>(() => {
     if (customReceipt) {
@@ -126,10 +147,17 @@ export function MoneyReceiptModal({
   }, [payment, customReceipt]);
 
   useEffect(() => {
-    if (!view) return;
+    if (!view || !design.showQrCode) {
+      setQrDataUrl('');
+      return;
+    }
     let cancelled = false;
     const verifyUrl = `${window.location.origin}/support?tab=verify&receipt=${encodeURIComponent(view.receiptNo)}`;
-    QRCode.toDataURL(verifyUrl, { width: 120, margin: 1, color: { dark: '#0c3b2e', light: '#ffffff' } })
+    QRCode.toDataURL(verifyUrl, {
+      width: 120,
+      margin: 1,
+      color: { dark: design.primaryColor || '#0c3b2e', light: '#ffffff' },
+    })
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })
@@ -139,32 +167,19 @@ export function MoneyReceiptModal({
     return () => {
       cancelled = true;
     };
-  }, [view]);
+  }, [view, design.showQrCode, design.primaryColor]);
 
   if (!view) return null;
 
-  const isMinimal = template === 'minimal';
-  const accentColor = isMinimal ? '#111827' : '#0c3b2e';
-  const bnWords = numberToBengaliWords(view.paidAmount);
-  const enWords = numberToEnglishWords(view.paidAmount);
+  const extraRemarks = [
+    view.remarks,
+    view.refundAmount > 0 ? `রিফান্ড: ৳${view.refundAmount}${view.refundReason ? ` (${view.refundReason})` : ''}` : '',
+    view.voidReason ? `বাতিলের কারণ: ${view.voidReason}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  const stampText =
-    view.status === 'বাতিল'
-      ? 'বাতিল / VOID'
-      : view.status === 'আংশিক'
-        ? 'আংশিক / PARTIAL'
-        : view.status === 'বকেয়া'
-          ? 'বকেয়া / DUE'
-          : 'পরিশোধিত / PAID';
 
-  const stampColor =
-    view.status === 'বাতিল'
-      ? 'border-red-600 text-red-700 bg-red-50'
-      : view.status === 'আংশিক' || view.status === 'বকেয়া'
-        ? 'border-amber-600 text-amber-800 bg-amber-50'
-        : isMinimal
-          ? 'border-neutral-900 text-neutral-900 bg-neutral-100'
-          : 'border-emerald-700 text-emerald-800 bg-emerald-50';
 
   async function handlePdf() {
     if (!sheetRef.current || !view) return;
@@ -188,225 +203,43 @@ export function MoneyReceiptModal({
     }
   }
 
-  function renderReceiptBody(copyLabel?: string, compact = false) {
+  function renderSlip(copyLabel?: string, compact = false, forceTemplate?: ReceiptTemplateStyle) {
     if (!view) return null;
+    const derivedTitle = (() => {
+      if (customReceipt && view.items.length === 1 && view.items[0]?.title) {
+        const raw = view.items[0].title.trim();
+        return raw.endsWith('রশিদ') ? raw : `${raw} রশিদ`;
+      }
+      if (customReceipt && view.items.length > 1) {
+        return 'সমন্বিত ফি ও মানি রশিদ';
+      }
+      return view.courseName || 'মানি রিসিট';
+    })();
     return (
-      <div
-        className={`relative bg-white rounded-xl text-[#111827] overflow-hidden ${
-          isMinimal ? 'border-2 border-[#111827]' : 'border-2 border-[#0c3b2e]'
-        } ${compact ? 'p-4 space-y-3' : 'p-5 sm:p-6 space-y-4'}`}
-      >
-        {copyLabel && (
-          <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-[#4b5563] border-b border-dashed border-[#cbd5e1] pb-1.5">
-            <span>{copyLabel}</span>
-            <span className="tabular-nums">{view.receiptNo}</span>
-          </div>
-        )}
-
-        <div
-          className={`flex items-start justify-between gap-3 pb-3 ${
-            isMinimal ? 'border-b-2 border-[#111827]' : 'border-b-2 border-[#0c3b2e]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={settings.govtSealUrl || '/images/bd-seal.svg'}
-              alt="Logo"
-              className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} object-contain shrink-0`}
-            />
-            <div className="min-w-0">
-              <h2
-                className={`${compact ? 'text-sm' : 'text-base sm:text-lg'} font-extrabold leading-tight`}
-                style={{ color: accentColor }}
-              >
-                {settings.instituteNameBn}
-              </h2>
-              <p className="text-[10.5px] font-semibold text-[#4b5563] leading-snug">
-                {settings.instituteNameEn}
-              </p>
-              <p className="text-[10px] text-[#6b7280] leading-snug">{settings.addressBn}</p>
-            </div>
-          </div>
-
-          <div className="text-right shrink-0 space-y-1">
-            <span
-              className="inline-block px-2.5 py-0.5 rounded text-white text-[10.5px] font-extrabold tracking-wide"
-              style={{ backgroundColor: accentColor }}
-            >
-              MONEY RECEIPT
-            </span>
-            <p className="text-[10.5px] font-bold text-[#111827] tabular-nums">
-              নং: {view.receiptNo}
-            </p>
-            <p className="text-[10px] text-[#6b7280] tabular-nums">
-              তারিখ: {view.issuedDate ? new Date(view.issuedDate).toLocaleDateString('bn-BD') : '—'}
-            </p>
-          </div>
-        </div>
-
-        <div
-          className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-[11px] rounded-lg border ${
-            isMinimal ? 'bg-white border-[#9ca3af]' : 'bg-[#f8faf9] border-[#d1e2d9]'
-          } ${compact ? 'p-2.5' : 'p-3.5'}`}
-        >
-          <div className="min-w-0">
-            <span className="text-[#6b7280] block text-[10px]">প্রদানকারীর নাম</span>
-            <strong className="text-[#111827] break-words">{view.payerNameBn}</strong>
-          </div>
-          <div className="min-w-0">
-            <span className="text-[#6b7280] block text-[10px]">রোল / আইডি</span>
-            <strong className="tabular-nums" style={{ color: accentColor }}>
-              {view.payerRef}
-            </strong>
-          </div>
-          <div className="min-w-0">
-            <span className="text-[#6b7280] block text-[10px]">মোবাইল নম্বর</span>
-            <strong className="tabular-nums">{view.mobile}</strong>
-          </div>
-          <div className="min-w-0 col-span-2 sm:col-span-2">
-            <span className="text-[#6b7280] block text-[10px]">কোর্স / ট্রেড</span>
-            <strong className="break-words">
-              {view.courseName}
-              {view.batchTitle ? ` (${view.batchTitle})` : ''}
-            </strong>
-          </div>
-          <div className="min-w-0">
-            <span className="text-[#6b7280] block text-[10px]">পেমেন্ট মাধ্যম</span>
-            <strong>{view.method}</strong>
-            {view.trxRef && view.trxRef !== view.receiptNo && (
-              <span className="block text-[9.5px] text-[#6b7280] tabular-nums">Ref: {view.trxRef}</span>
-            )}
-          </div>
-        </div>
-
-        <table className="w-full border-collapse text-[11px] border border-[#cbd5e1]">
-          <thead>
-            <tr
-              className={isMinimal ? 'bg-[#f3f4f6] text-[#111827]' : 'bg-[#eef4f1] text-[#0c3b2e]'}
-            >
-              <th className="border border-[#cbd5e1] py-1.5 px-2.5 text-left w-10">#</th>
-              <th className="border border-[#cbd5e1] py-1.5 px-2.5 text-left">ফি খাত / বিবরণ</th>
-              <th className="border border-[#cbd5e1] py-1.5 px-2 text-center w-14">সংখ্যা</th>
-              <th className="border border-[#cbd5e1] py-1.5 px-2 text-right w-20">দর</th>
-              <th className="border border-[#cbd5e1] py-1.5 px-2.5 text-right w-24">মোট (৳)</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.items.map((it, idx) => (
-              <tr key={it.id || idx}>
-                <td className="border border-[#cbd5e1] py-1.5 px-2.5 tabular-nums">{idx + 1}</td>
-                <td className="border border-[#cbd5e1] py-1.5 px-2.5 font-semibold">{it.title}</td>
-                <td className="border border-[#cbd5e1] py-1.5 px-2 text-center tabular-nums">
-                  {it.qty}
-                </td>
-                <td className="border border-[#cbd5e1] py-1.5 px-2 text-right tabular-nums">
-                  {Number(it.unitPrice).toLocaleString('en-US')}
-                </td>
-                <td className="border border-[#cbd5e1] py-1.5 px-2.5 text-right font-bold tabular-nums">
-                  {Number(it.lineTotal).toLocaleString('en-US')}
-                </td>
-              </tr>
-            ))}
-            <tr>
-              <td colSpan={4} className="border border-[#cbd5e1] py-1 px-2.5 text-right text-[#4b5563]">
-                উপ-মোট (Subtotal)
-              </td>
-              <td className="border border-[#cbd5e1] py-1 px-2.5 text-right font-semibold tabular-nums">
-                ৳{view.subtotal.toLocaleString('en-US')}
-              </td>
-            </tr>
-            {view.discount > 0 && (
-              <tr>
-                <td colSpan={4} className="border border-[#cbd5e1] py-1 px-2.5 text-right text-[#059669]">
-                  ছাড় / মওকুফ (Discount)
-                </td>
-                <td className="border border-[#cbd5e1] py-1 px-2.5 text-right font-semibold text-[#059669] tabular-nums">
-                  - ৳{view.discount.toLocaleString('en-US')}
-                </td>
-              </tr>
-            )}
-            {view.refundAmount > 0 && (
-              <tr>
-                <td colSpan={4} className="border border-[#cbd5e1] py-1 px-2.5 text-right text-[#b91c1c]">
-                  রিফান্ড ({view.refundReason || 'সমন্বয়'})
-                </td>
-                <td className="border border-[#cbd5e1] py-1 px-2.5 text-right font-semibold text-[#b91c1c] tabular-nums">
-                  - ৳{view.refundAmount.toLocaleString('en-US')}
-                </td>
-              </tr>
-            )}
-            <tr className={isMinimal ? 'bg-[#f3f4f6]' : 'bg-[#eef4f1]'}>
-              <td colSpan={4} className="border border-[#cbd5e1] py-1.5 px-2.5 text-right font-extrabold">
-                পরিশোধিত নিট টাকা (Paid)
-              </td>
-              <td
-                className="border border-[#cbd5e1] py-1.5 px-2.5 text-right font-extrabold tabular-nums text-xs"
-                style={{ color: accentColor }}
-              >
-                ৳{view.paidAmount.toLocaleString('en-US')}
-              </td>
-            </tr>
-            {view.dueAmount > 0 && (
-              <tr className="bg-amber-50">
-                <td colSpan={4} className="border border-[#cbd5e1] py-1 px-2.5 text-right font-bold text-amber-800">
-                  বকেয়া (Due)
-                </td>
-                <td className="border border-[#cbd5e1] py-1 px-2.5 text-right font-extrabold text-amber-800 tabular-nums">
-                  ৳{view.dueAmount.toLocaleString('en-US')}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] bg-[#fafafa] border border-[#e5e7eb] rounded-lg px-3 py-2">
-          <div className="space-y-0.5 min-w-0">
-            <p className="font-bold text-[#111827]">
-              কথায়: <span className="font-semibold">{bnWords}</span>
-            </p>
-            <p className="text-[10px] text-[#4b5563]">In Words: {enWords}</p>
-            {view.remarks && (
-              <p className="text-[10px] text-[#374151]">মন্তব্য: {view.remarks}</p>
-            )}
-            {view.voidReason && (
-              <p className="text-[10px] font-bold text-red-700">বাতিলের কারণ: {view.voidReason}</p>
-            )}
-          </div>
-          <span className={`px-2.5 py-1 rounded border-2 font-extrabold text-[10px] tracking-wider uppercase shrink-0 ${stampColor}`}>
-            {stampText}
-          </span>
-        </div>
-
-        <div className={`flex items-end justify-between gap-4 ${compact ? 'pt-3' : 'pt-5'} text-[10.5px] text-[#4b5563]`}>
-          <div className="flex items-center gap-2.5">
-            {qrDataUrl && (
-              <img
-                src={qrDataUrl}
-                alt="Receipt Verification QR"
-                className={`${compact ? 'w-12 h-12' : 'w-16 h-16'} border border-[#cbd5e1] rounded p-0.5 bg-white shrink-0`}
-              />
-            )}
-            <div className="space-y-0.5">
-              <p className="font-bold text-[#111827]">QR যাচাইযোগ্য ইলেকট্রনিক রিসিট</p>
-              <p className="text-[10px]">প্রস্তুতকারক: {view.issuedBy}</p>
-              <p className="text-[9.5px] text-[#6b7280]">স্ক্যান করে অনলাইনে সত্যতা যাচাই করুন</p>
-            </div>
-          </div>
-
-          <div className="text-center w-36 shrink-0">
-            {settings.principalSignatureUrl && (
-              <img
-                src={settings.principalSignatureUrl}
-                alt="Signature"
-                className={`${compact ? 'h-7' : 'h-9'} mx-auto object-contain mb-0.5`}
-              />
-            )}
-            <div className="border-t border-[#374151] pt-1 font-bold text-[#111827]">
-              কর্তৃপক্ষের স্বাক্ষর
-            </div>
-          </div>
-        </div>
-      </div>
+      <ReceiptSlipCanvas
+        settings={settings}
+        design={design}
+        forceTemplate={forceTemplate}
+        receiptTitleBn={derivedTitle}
+        receiptTitleEn="MONEY RECEIPT"
+        receiptNo={view.receiptNo}
+        copyLabel={copyLabel}
+        issuedDate={view.issuedDate}
+        payerName={view.payerNameBn}
+        payerRef={view.payerRef}
+        mobile={view.mobile}
+        courseName={view.courseName}
+        batchTitle={view.batchTitle}
+        method={view.method}
+        trxRef={view.trxRef}
+        items={view.items}
+        discount={view.discount}
+        paidAmount={view.paidAmount}
+        remarks={extraRemarks}
+        qrDataUrl={qrDataUrl}
+        issuedBy={view.issuedBy}
+        compact={compact}
+      />
     );
   }
 
@@ -480,7 +313,7 @@ export function MoneyReceiptModal({
         <div ref={sheetRef} className="bg-white">
           {template === 'dual_copy' ? (
             <div className="space-y-3">
-              {renderReceiptBody('অফিস কপি / OFFICE COPY', true)}
+              {renderSlip('অফিস কপি / OFFICE COPY', true, design.defaultTemplate === 'thermal' ? 'classic' : design.defaultTemplate)}
               <div className="flex items-center gap-2 my-1">
                 <div className="flex-1 border-t-2 border-dashed border-[#94a3b8]"></div>
                 <span className="text-[10px] text-[#64748b] font-bold whitespace-nowrap px-1">
@@ -488,86 +321,10 @@ export function MoneyReceiptModal({
                 </span>
                 <div className="flex-1 border-t-2 border-dashed border-[#94a3b8]"></div>
               </div>
-              {renderReceiptBody('শিক্ষার্থী কপি / STUDENT COPY', true)}
-            </div>
-          ) : template === 'thermal' ? (
-            <div className="max-w-[320px] mx-auto border border-dashed border-[#111827] p-4 rounded-md bg-white text-[#111827] space-y-2.5 text-[11px]">
-              <div className="text-center border-b border-dashed border-[#111827] pb-2">
-                <p className="font-extrabold text-sm leading-tight">{settings.instituteNameBn}</p>
-                <p className="text-[10px]">{settings.addressBn}</p>
-                <p className="font-bold text-[10px] mt-1 tracking-wider">*** MONEY RECEIPT ***</p>
-              </div>
-              <div className="space-y-0.5 tabular-nums text-[10.5px]">
-                <div className="flex justify-between">
-                  <span>রিসিট নং:</span>
-                  <strong>{view.receiptNo}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>তারিখ:</span>
-                  <span>{view.issuedDate}</span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span>নাম:</span>
-                  <strong className="text-right leading-snug">{view.payerNameBn}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>রোল:</span>
-                  <span>{view.payerRef}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>মাধ্যম:</span>
-                  <span>{view.method}</span>
-                </div>
-              </div>
-              <div className="border-t border-b border-dashed border-[#111827] py-2 space-y-1">
-                {view.items.map((it, i) => (
-                  <div key={it.id || i} className="flex justify-between gap-2 text-[10.5px]">
-                    <span className="truncate">
-                      {it.title} ×{it.qty}
-                    </span>
-                    <span className="tabular-nums font-bold">
-                      ৳{Number(it.lineTotal).toLocaleString('en-US')}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="space-y-0.5 tabular-nums text-[10.5px]">
-                <div className="flex justify-between">
-                  <span>উপ-মোট:</span>
-                  <span>৳{view.subtotal.toLocaleString('en-US')}</span>
-                </div>
-                {view.discount > 0 && (
-                  <div className="flex justify-between">
-                    <span>ছাড়:</span>
-                    <span>-৳{view.discount.toLocaleString('en-US')}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-xs font-extrabold border-t border-dashed border-[#111827] pt-1">
-                  <span>পরিশোধিত:</span>
-                  <span>৳{view.paidAmount.toLocaleString('en-US')}</span>
-                </div>
-                {view.dueAmount > 0 && (
-                  <div className="flex justify-between font-bold">
-                    <span>বকেয়া:</span>
-                    <span>৳{view.dueAmount.toLocaleString('en-US')}</span>
-                  </div>
-                )}
-              </div>
-              <p className="text-[9.5px] text-center border-t border-dashed border-[#111827] pt-1.5">
-                {bnWords}
-              </p>
-              {qrDataUrl && (
-                <div className="flex flex-col items-center pt-1">
-                  <img src={qrDataUrl} alt="QR" className="w-16 h-16" />
-                  <span className="text-[9px]">যাচাই করতে স্ক্যান করুন</span>
-                </div>
-              )}
-              <p className="text-[9.5px] text-center font-semibold pt-1">
-                ধন্যবাদ · {stampText}
-              </p>
+              {renderSlip('শিক্ষার্থী কপি / STUDENT COPY', true, design.defaultTemplate === 'thermal' ? 'classic' : design.defaultTemplate)}
             </div>
           ) : (
-            renderReceiptBody()
+            renderSlip(undefined, false, template)
           )}
         </div>
       </div>

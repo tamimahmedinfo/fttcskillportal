@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sanitizePhoneInput } from '../utils/bengaliText';
 import QRCode from 'qrcode';
 import {
   MFS_PROVIDER_META,
@@ -94,7 +95,7 @@ export function MfsOnlineCheckoutPanel({
       return;
     }
     const payload = [
-      `TTC-RAMU-FEE`,
+      `TTC-FENCHUGANJ-FEE`,
       `PROV:${provider}`,
       `NUM:${merchantNumber || 'OFFICE'}`,
       `AMT:${intent.amount}`,
@@ -405,12 +406,12 @@ export function MfsOnlineCheckoutPanel({
               <input
                 id="mfsSenderMobile"
                 type="tel"
-                maxLength={11}
-                inputMode="numeric"
+                maxLength={16}
+                inputMode="tel"
                 placeholder="01XXXXXXXXX"
                 className="w-full px-3 py-2 rounded-lg border border-[#cbd5e1] text-sm font-bold tabular-nums text-[#1e293b] focus:outline-none focus:border-[#3b71ca]"
                 value={senderMobile}
-                onChange={(e) => setSenderMobile(e.target.value.replace(/\D/g, '').slice(0, 11))}
+                onChange={(e) => setSenderMobile(sanitizePhoneInput(e.target.value))}
               />
             </div>
 
